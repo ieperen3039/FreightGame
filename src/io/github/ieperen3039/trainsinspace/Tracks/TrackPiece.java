@@ -7,7 +7,6 @@ import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Rendering.Shaders.ClickShader;
 import io.github.ieperen3039.ngn.Rendering.Shaders.MaterialShader;
 import io.github.ieperen3039.ngn.Rendering.Shaders.ShaderProgram;
-import io.github.ieperen3039.ngn.Rendering.Shapes.GenericShapes;
 import io.github.ieperen3039.ngn.Tools.TickTime;
 import io.github.ieperen3039.trainsinspace.Core.Coloring;
 import io.github.ieperen3039.trainsinspace.Core.Game;
@@ -20,8 +19,6 @@ import org.joml.primitives.AABBfc;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import static org.lwjgl.opengl.GL11.glDepthMask;
 
 /**
  * @author Geert van Ieperen. Created on 18-9-2018.
@@ -79,21 +76,6 @@ public abstract class TrackPiece extends TrackElement {
 
         boolean renderClickBox = doRenderClickBox || shader instanceof ClickShader;
         draw(gl, renderClickBox);
-
-        if (game.settings().RENDER_COLLISION_BOX) {
-            getConvexCollisionShapes().forEach((s, m) -> {
-                gl.pushMatrix();
-                {
-                    glDepthMask(false); // read but not write
-                    Color4f reddish = new Color4f(0.5f, 0, 0, 0.2f);
-                    MaterialShader.ifPresent(gl, mat -> mat.setMaterial(reddish, Color4f.BLACK, 1));
-                    gl.multiply(m);
-                    gl.render(GenericShapes.CUBE, entityId);
-                    glDepthMask(true);
-                }
-                gl.popMatrix();
-            });
-        }
     }
 
     protected abstract void draw(SGL gl, boolean clickBox);

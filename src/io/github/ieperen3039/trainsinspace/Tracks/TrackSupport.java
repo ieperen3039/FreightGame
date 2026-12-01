@@ -41,8 +41,10 @@ public class TrackSupport extends TrackElement {
         this.collisionShapes = new PairList<>(1);
 
         Matrix4f transform = new Matrix4f()
-                .setTranslation(0, 0, 1)
-                .scale(0.1f, 0.1f, height / 2);
+                .setTranslation(position)
+                .rotateXYZ(0, 0, orientation)
+                .scale(0.1f, 0.1f, height / 2)
+                .translate(0, 0, -1);
         collisionShapes.add(GenericShapes.CUBE, transform);
     }
 

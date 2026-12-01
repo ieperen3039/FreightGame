@@ -9,19 +9,21 @@ import io.github.ieperen3039.ngn.InputHandling.MouseTools.UISelector;
 import io.github.ieperen3039.ngn.Rendering.GLFWWindow;
 import io.github.ieperen3039.ngn.Rendering.Lights.SceneLights;
 import io.github.ieperen3039.ngn.Rendering.Lights.SingleShadowMapLights;
+import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Rendering.RenderLoop;
 import io.github.ieperen3039.ngn.Rendering.Shaders.BPShadowShader;
 import io.github.ieperen3039.ngn.Rendering.Shaders.ClickShader;
 import io.github.ieperen3039.ngn.Rendering.Shaders.ClickShaderTarget;
-import io.github.ieperen3039.ngn.Tools.Logger;
-import io.github.ieperen3039.ngn.Tools.TickTimeTimer;
-import io.github.ieperen3039.ngn.Tools.Toolbox;
-import io.github.ieperen3039.ngn.Tools.Vectors;
+import io.github.ieperen3039.ngn.Rendering.Shaders.MaterialShader;
+import io.github.ieperen3039.ngn.Rendering.Shapes.GenericShapes;
+import io.github.ieperen3039.ngn.Tools.*;
 import io.github.ieperen3039.ngn.UserInterface.FrameManagers.FrameManager;
 import io.github.ieperen3039.ngn.UserInterface.FrameManagers.FrameManagerImpl;
 import io.github.ieperen3039.ngn.Version;
 import io.github.ieperen3039.trainsinspace.Camera.TycoonCamera;
 import io.github.ieperen3039.trainsinspace.Content.Scenario.Scenario;
+import io.github.ieperen3039.trainsinspace.DataStructures.Collision.ColliderEntity;
+import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.GameMap.GameMap;
 import io.github.ieperen3039.trainsinspace.GameMap.HeightMap;
 import io.github.ieperen3039.trainsinspace.GameMap.MapSelector;
@@ -45,6 +47,8 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import static org.lwjgl.opengl.GL11.glDepthMask;
 
 /**
  * A game of planning and making money.
@@ -171,7 +175,8 @@ public class TrainGame implements Game, ModLoader {
         renderer.renderSequence(new BPShadowShader())
                 .add(gameLights::draw)
                 .add(gameMap::draw)
-                .add(gameState::draw);
+                .add(gameState::draw)
+                .add(this::drawDebug);
         // particles
         renderer.renderSequence(new ParticleShader(settings.PARTICLE_SIZE))
                 .add(gameParticles::draw);
@@ -189,6 +194,27 @@ public class TrainGame implements Game, ModLoader {
         Logger.printOnline(() -> String.format("%4d resources active", Asset.getNrOfActiveResources()));
 
         Logger.INFO.print("Finished initialisation\n");
+    }
+
+    private void drawDebug(SGL gl, TickTime tickTime) {
+        if (settings().RENDER_COLLISION_BOX) {
+            for (GameEntity entity : gameState.entities()) {
+                if (entity instanceof ColliderEntity collider) {
+                    collider.getConvexCollisionShapes().forEach((s, m) -> {
+                        gl.pushMatrix();
+                        {
+                            glDepthMask(false); // read but not write
+                            Color4f reddish = new Color4f(0.5f, 0, 0, 0.2f);
+                            MaterialShader.ifPresent(gl, mat -> mat.setMaterial(reddish, Color4f.BLACK, 1));
+                            gl.multiply(m);
+                            gl.render(GenericShapes.CUBE, entity.entityId);
+                            glDepthMask(true);
+                        }
+                        gl.popMatrix();
+                    });
+                }
+            }
+        }
     }
 
     @Override
