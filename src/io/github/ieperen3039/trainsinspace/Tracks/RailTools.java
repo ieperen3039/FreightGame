@@ -24,6 +24,7 @@ public final class RailTools {
 
     private static final float MAX_CIRCLE_ANGLE_RAD = Math.toRadians(90);
     private static final float MIN_CONNECT_ANGLE_RAD = Math.toRadians(0.5f);
+    // MIN_CONNECT_DOT is slightly less than 1
     private static final float MIN_CONNECT_DOT = Math.cos(MIN_CONNECT_ANGLE_RAD);
 
     private static final float MIN_TRACK_LENGTH = 0.25f;
@@ -456,15 +457,41 @@ public final class RailTools {
     public static List<TrackPiece> createConnection(
             Game game, RailNode aNode, RailNode bNode, float signalDistance
     ) {
+        return createConnection(game, aNode, bNode, signalDistance, false);
+    }
+
+    /**
+     * factory method for creating two track pieces connecting two directional nodes
+     *
+     * @param game                 the game instance
+     * @param aNode                an existing node A
+     * @param bNode                an existing node B
+     * @param signalDistance       The distance from A to the nearest signal in the direction away from B, or
+     *                             Float.POSITIVE_INFINITY of no signals should be made.
+     * @param followOpenDirections if true and either node has an open direction, that direction will be forced.
+     * @return two lists: Left starts in A, right ends in B.
+     * @see StraightTrack
+     * @see CircleTrack
+     */
+    public static List<TrackPiece> createConnection(
+            Game game, RailNode aNode, RailNode bNode, float signalDistance,
+            boolean followOpenDirections
+    ) {
         assert aNode.getType() == bNode.getType();
         assert signalDistance > 0;
 
+        boolean forceDirectionA = followOpenDirections && aNode.getOpenDirection() != null;
+        boolean forceDirectionB = followOpenDirections && bNode.getOpenDirection() != null;
+
         Vector3fc bPos = bNode.getPosition();
         Vector3fc aPos = aNode.getPosition();
-        Vector3fc aDirection = aNode.getDirectionTo(bPos);
-        Vector3fc bDirection = bNode.getDirectionTo(aPos);
+        Vector3fc aDirection = forceDirectionA ? aNode.getOpenDirection() : aNode.getDirectionTo(bPos);
+        Vector3fc bDirection = forceDirectionB ? bNode.getOpenDirection() : bNode.getDirectionTo(aPos);
 
-        if (-aDirection.dot(bDirection) > MIN_CONNECT_DOT) { // minus as aDirection and bDirection are opposite
+        // minus as we only consider the case where aDirection and bDirection are opposite
+        // (note that MIN_CONNECT_DOT is near 1)
+        // TODO 2d math instead
+        if (-aDirection.dot(bDirection) > MIN_CONNECT_DOT) {
             Vector3f aToB = new Vector3f(bPos).sub(aPos);
             Vector3f middle = new Vector3f(aToB).mul(0.5f).add(aPos);
             float offset = getOffset(aNode, aDirection, signalDistance);
@@ -492,23 +519,44 @@ public final class RailTools {
                 intersect
         );
 
+        if (!doesIntersect) {
+            // parallel lines (should have been caught before)
+            return Collections.emptyList();
+        }
+
+        // check if aDirection and bDirection are in the direction of the intersection
         // (intersect - aPos) dot aDirection
         float aDot = (intersect.x - aPos.x()) * aDirection.x() + (intersect.y - aPos.y()) * aDirection.y();
-        // make aDirection point towards the intersection
-        if (aDot < 0) aDirection = new Vector3f(aDirection).negate();
-
         // (intersect - bPos) dot bDirection
         float bDot = (intersect.x - bPos.x()) * bDirection.x() + (intersect.y - bPos.y()) * bDirection.y();
-        // make bDirection point towards the intersection
-        if (bDot < 0) bDirection = new Vector3f(bDirection).negate();
 
-        float bDistance = intersect.distance(bPos.x(), bPos.y());
+        boolean aTowardsIntersect = aDot > 0;
+        boolean bTowardsIntersect = bDot > 0;
+
+        if (!aTowardsIntersect && !forceDirectionA) {
+            // make aDirection point towards the intersection
+            aDirection = new Vector3f(aDirection).negate();
+            aTowardsIntersect = true;
+        }
+
+        if (!bTowardsIntersect && !forceDirectionB) {
+            // make bDirection point towards the intersection
+            bDirection = new Vector3f(bDirection).negate();
+            bTowardsIntersect = true;
+        }
+
         float aDistance = intersect.distance(aPos.x(), aPos.y());
+        float bDistance = intersect.distance(bPos.x(), bPos.y());
 
         // get initial offset
         float offset = getOffset(aNode, aDirection, signalDistance);
 
-        if (!doesIntersect || Math.abs(aDistance - bDistance) < MIN_TRACK_LENGTH) {
+        if (aDistance < MIN_TRACK_LENGTH || bDistance < MIN_TRACK_LENGTH) {
+            // no valid connection possible (except for biarcs)
+            return Collections.emptyList();
+
+        } else if (Math.abs(aDistance - bDistance) < MIN_TRACK_LENGTH) {
+            // distances to the intersection are nearly-equal; the straight piece would have been too small
             return getCirclePieces(game, aNode, aDirection, bPos, bNode, signalDistance, offset);
 
         } else if (aDistance > bDistance) {
@@ -528,6 +576,7 @@ public final class RailTools {
             return straightPieces;
 
         } else {
+            // situation: connect circle to A and straight to B
             Vector3f middle = getMiddlePosition(bDirection, aDirection, bPos, aPos, bDistance, aDistance);
             RailNode middleNode = new RailNode(game, middle, aNode.getType(), bDirection);
 

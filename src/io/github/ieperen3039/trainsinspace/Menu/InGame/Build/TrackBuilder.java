@@ -146,9 +146,9 @@ public class TrackBuilder implements MouseTool {
                 } else if (firstNode == targetNode) {
                     return HandleResult.CAPTURE;
 
-                } else {
+                } else { // (firstNode != null)
                     List<TrackPiece> connection =
-                            RailTools.createConnection(game, firstNode, targetNode, signalDistance);
+                            RailTools.createConnection(game, firstNode, targetNode, signalDistance, true);
 
                     if (isValidTracks(connection)) {
                         processTracksReturnLast(game, connection);
@@ -260,9 +260,9 @@ public class TrackBuilder implements MouseTool {
                     if (firstPosition != null) {
                         tracks = RailTools.createNew(game, ghostNodeTarget, firstPosition, Float.POSITIVE_INFINITY);
 
-                    } else {
+                    } else { // (firstNode != null)
                         RailNode ghostNodeFirst = new RailNode(firstNode, ghostType);
-                        tracks = RailTools.createConnection(game, ghostNodeFirst, ghostNodeTarget, Float.POSITIVE_INFINITY);
+                        tracks = RailTools.createConnection(game, ghostNodeFirst, ghostNodeTarget, Float.POSITIVE_INFINITY, true);
                     }
 
                     checkCollisions(tracks);

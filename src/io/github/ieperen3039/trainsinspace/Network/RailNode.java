@@ -94,7 +94,7 @@ public class RailNode implements Serializable {
     public Vector3fc getDirectionTo(Vector3fc point) {
         Vector3f thisToOther = new Vector3f(point).sub(position);
         boolean isSameDirection = thisToOther.dot(direction) > 0;
-        return isSameDirection ? direction : new Vector3f(direction).negate();
+        return isSameDirection ? direction : direction.negate(thisToOther);
     }
 
     /**
