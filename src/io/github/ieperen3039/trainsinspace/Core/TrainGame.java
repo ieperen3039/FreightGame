@@ -26,12 +26,14 @@ import io.github.ieperen3039.trainsinspace.DataStructures.Collision.ColliderEnti
 import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.GameMap.GameMap;
 import io.github.ieperen3039.trainsinspace.GameMap.HeightMap;
+import io.github.ieperen3039.trainsinspace.GameMap.MapGeneratorMod;
 import io.github.ieperen3039.trainsinspace.GameMap.MapSelector;
 import io.github.ieperen3039.trainsinspace.GameState.GameLoop;
 import io.github.ieperen3039.trainsinspace.GameState.GameState;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MyDefaultMouseTool;
 import io.github.ieperen3039.trainsinspace.Menu.InGame.TrainGameUI;
 import io.github.ieperen3039.trainsinspace.Menu.Main.MainMenu;
+import io.github.ieperen3039.trainsinspace.Menu.Main.MenuFunctions;
 import io.github.ieperen3039.trainsinspace.Mods.InitialisationMod;
 import io.github.ieperen3039.trainsinspace.Mods.Mod;
 import io.github.ieperen3039.trainsinspace.Mods.SoftMod;
@@ -41,6 +43,7 @@ import io.github.ieperen3039.trainsinspace.Particles.ParticleShader;
 import io.github.ieperen3039.trainsinspace.Settings.Settings;
 import io.github.ieperen3039.trainsinspace.Tools.Directory;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackTypeBase;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 
 import java.io.*;
@@ -57,7 +60,7 @@ import static org.lwjgl.opengl.GL11.glDepthMask;
  * provides all aspects of the game engine through the {@link Game} interface.
  * @author Geert van Ieperen. Created on 13-9-2018.
  */
-public class TrainGame implements Game, ModLoader {
+public class TrainGame implements Game, ModLoader, MenuFunctions {
     public static final File SAVE_FILE = Directory.savedGames.getFile("test.sav");
     private static final Version GAME_VERSION = new Version(0, 0);
 
@@ -83,6 +86,7 @@ public class TrainGame implements Game, ModLoader {
     private List<Mod> allMods = new ArrayList<>();
     private List<Mod> activeMods = Collections.emptyList();
     private List<Mod> permanentMods;
+    private boolean renderCollisionBoxes = false;
 
     public TrainGame() throws IOException {
         Logger.INFO.print("Starting up the game engine...");
@@ -186,7 +190,7 @@ public class TrainGame implements Game, ModLoader {
         // GUIs
         renderer.addHudItem(frameManager::draw);
 
-        mainMenu = new MainMenu(this, this, renderer::initiateStop);
+        mainMenu = new MainMenu(this, this);
         frameManager.addFrameCenter(mainMenu, window);
 
         gameState.start();
@@ -197,7 +201,7 @@ public class TrainGame implements Game, ModLoader {
     }
 
     private void drawDebug(SGL gl, TickTime tickTime) {
-        if (settings().RENDER_COLLISION_BOX) {
+        if (renderCollisionBoxes) {
             for (GameEntity entity : gameState.entities()) {
                 if (entity instanceof ColliderEntity collider) {
                     collider.getConvexCollisionShapes().forEach((s, m) -> {
@@ -272,7 +276,7 @@ public class TrainGame implements Game, ModLoader {
 
         frameManager.clear();
 
-        mainMenu = new MainMenu(this, this, renderer::initiateStop);
+        mainMenu = new MainMenu(this, this);
         frameManager.addFrameCenter(mainMenu, window);
     }
 
@@ -470,6 +474,32 @@ public class TrainGame implements Game, ModLoader {
 
         // start
         startGame();
+    }
+
+    @Override
+    public void generateMap(MapGeneratorMod generatorMod) {
+        gameMap.generateNew(generatorMod);
+
+        // set camera to middle of map
+        Vector2f size = gameMap.getSize();
+        Vector3f cameraFocus = new Vector3f(size.x / 2, size.y / 2, 0);
+
+        if (gameCamera instanceof TycoonCamera tCam) {
+            Vector3f cameraEye = new Vector3f(cameraFocus).add(-20, -20, 20);
+            tCam.set(cameraFocus, cameraEye);
+        } else {
+            gameCamera.set(cameraFocus);
+        }
+    }
+
+    @Override
+    public void exitGame() {
+        renderer.initiateStop();
+    }
+
+    @Override
+    public void setRenderCollisionBoxes(boolean setActive) {
+        renderCollisionBoxes = setActive;
     }
 
     @Override

@@ -11,7 +11,6 @@ import io.github.ieperen3039.trainsinspace.Content.Scenario.FileScenario;
 import io.github.ieperen3039.trainsinspace.Content.Scenario.LinearConnectionSc;
 import io.github.ieperen3039.trainsinspace.Content.Scenario.Scenario;
 import io.github.ieperen3039.trainsinspace.Content.Scenario.TriangleStationsSc;
-import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.ModLoader;
 import io.github.ieperen3039.trainsinspace.Core.TrainGame;
 
@@ -56,14 +55,14 @@ public class MainMenu extends SFrame {
             NGFont.TextType.REGULAR, SFrameLookAndFeel.Alignment.CENTER_MIDDLE
     );
 
-    private final Game game;
+    private final MenuFunctions dispatch;
     private final SFrame newGameFrame;
 
-    public MainMenu(Game game, ModLoader modManager, Runnable terminateProgram) {
+    public MainMenu(MenuFunctions dispatch, ModLoader modManager) {
         super("Main Menu", 400, 500, false);
-        this.game = game;
+        this.dispatch = dispatch;
 
-        newGameFrame = new NewGameFrame(game, modManager);
+        newGameFrame = new NewGameFrame(dispatch, modManager);
         Scenario emptyScenario = new Scenario.Empty();
         Scenario triangleScenario = new TriangleStationsSc();
         Scenario linearScenario = new LinearConnectionSc();
@@ -73,13 +72,13 @@ public class MainMenu extends SFrame {
                 new SFiller(),
                 SContainer.column(
                         new SButton("Start new game", MAIN_BUTTON_PROPERTIES, this::showNewGame),
-                        new SButton("Load Game", MAIN_BUTTON_PROPERTIES, () -> modManager.loadGame(TrainGame.SAVE_FILE)),
-                        new SButton("Start Empty", MAIN_BUTTON_PROPERTIES, () -> game.loadScenario(emptyScenario)),
-                        new SButton("Start Triangle", MAIN_BUTTON_PROPERTIES, () -> game.loadScenario(triangleScenario)),
-                        new SButton("Start Linear", MAIN_BUTTON_PROPERTIES, () -> game.loadScenario(linearScenario)),
-                        new SButton("Start First Scenario", MAIN_BUTTON_PROPERTIES, () -> game.loadScenario(firstScenario)),
+                        new SButton("Load Game", MAIN_BUTTON_PROPERTIES, () -> dispatch.loadGame(TrainGame.SAVE_FILE)),
+                        new SButton("Start Empty", MAIN_BUTTON_PROPERTIES, () -> dispatch.loadScenario(emptyScenario)),
+                        new SButton("Start Triangle", MAIN_BUTTON_PROPERTIES, () -> dispatch.loadScenario(triangleScenario)),
+                        new SButton("Start Linear", MAIN_BUTTON_PROPERTIES, () -> dispatch.loadScenario(linearScenario)),
+                        new SButton("Start First Scenario", MAIN_BUTTON_PROPERTIES, () -> dispatch.loadScenario(firstScenario)),
                         SFiller.vertical(),
-                        new SButton("Exit game", MAIN_BUTTON_PROPERTIES, terminateProgram)
+                        new SButton("Exit game", MAIN_BUTTON_PROPERTIES, dispatch::exitGame)
                 ),
                 new SFiller()
         ));
@@ -95,6 +94,6 @@ public class MainMenu extends SFrame {
 
     private void showNewGame() {
         newGameFrame.setVisible(true);
-        game.gui().addFrame(newGameFrame);
+        dispatch.gui().addFrame(newGameFrame);
     }
 }

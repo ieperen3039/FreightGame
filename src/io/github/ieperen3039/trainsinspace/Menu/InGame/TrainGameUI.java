@@ -9,10 +9,10 @@ import io.github.ieperen3039.ngn.UserInterface.Rendering.NGFont;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.SFrameLookAndFeel;
 import io.github.ieperen3039.ngn.UserInterface.SComponentProperties;
 import io.github.ieperen3039.trainsinspace.Core.Game;
-import io.github.ieperen3039.trainsinspace.Core.ModLoader;
 import io.github.ieperen3039.trainsinspace.Core.TrainGame;
 import io.github.ieperen3039.trainsinspace.Menu.InGame.Build.BuildMenu;
 import io.github.ieperen3039.trainsinspace.Menu.InGame.Overviews.TrainOverview;
+import io.github.ieperen3039.trainsinspace.Menu.Main.MenuFunctions;
 import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
 import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
@@ -31,7 +31,7 @@ public class TrainGameUI extends SContainer.GhostContainer {
 
     private final SComponentArea mainArea;
 
-    public TrainGameUI(Game game, ModLoader modLoader) {
+    public TrainGameUI(Game game, MenuFunctions dispatch) {
         super(new SingleElementLayout());
 
         add(SContainer.column(
@@ -42,8 +42,8 @@ public class TrainGameUI extends SContainer.GhostContainer {
                                 new SActiveTextComponent(() -> "$" + game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES)
                         ),
                         SPanel.column(
-                                getBottomButtonRow(game, modLoader),
-                                new SFiller()
+//                                new SFiller(), // could be the notification feed
+                                getBottomButtonRow(game, dispatch)
                         ),
                         new SPanel(new SFiller())
                 ).setGrowthPolicy(true, false)
@@ -51,7 +51,7 @@ public class TrainGameUI extends SContainer.GhostContainer {
         Logger.printOnline(() -> Vectors.toString(mainArea.getSize()));
     }
 
-    private SContainer getBottomButtonRow(Game game, ModLoader modLoader) {
+    private SContainer getBottomButtonRow(Game game, MenuFunctions dispatch) {
         return SContainer.row(
                 new SButton(
                         "Build Object",
@@ -78,18 +78,18 @@ public class TrainGameUI extends SContainer.GhostContainer {
                 new SButton(
                         "Options",
                         () -> game.gui().addFrameCenter(
-                                getOptionsMenu(game, modLoader),
+                                getOptionsMenu(game, dispatch),
                                 game.window()
                         )
                 )
         );
     }
 
-    private SFrame getOptionsMenu(Game game, ModLoader modLoader) {
+    private SFrame getOptionsMenu(Game game, MenuFunctions dispatch) {
         return new SFrame("Options", SContainer.column(
                 new SToggleButton(
-                        "Show CollisionBox", BUTTON_PROPERTIES_STRETCH, game.settings().RENDER_COLLISION_BOX
-                ).addStateChangeListener(active -> game.settings().RENDER_COLLISION_BOX = active),
+                        "Show CollisionBox", BUTTON_PROPERTIES_STRETCH, dispatch::setRenderCollisionBoxes
+                ),
 
                 new SButton("Dump Network", // find any networknode, and print getNetworkAsString
                         BUTTON_PROPERTIES_STRETCH,
@@ -131,11 +131,11 @@ public class TrainGameUI extends SContainer.GhostContainer {
                         "Dump Assets", BUTTON_PROPERTIES_STRETCH, () -> Asset.forEachActive(Logger.DEBUG::print)
                 ),
                 new SButton(
-                        "Save Game", BUTTON_PROPERTIES_STRETCH, () -> modLoader.saveGame(TrainGame.SAVE_FILE)
+                        "Save Game", BUTTON_PROPERTIES_STRETCH, () -> dispatch.saveGame(TrainGame.SAVE_FILE)
                 ),
                 new SButton("Exit", BUTTON_PROPERTIES_STRETCH, () -> {
 //                    modLoader.saveGame(TrainGame.SAVE_FILE);
-                    modLoader.stopGame();
+                    dispatch.stopGame();
                 })
         ));
     }

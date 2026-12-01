@@ -1,20 +1,15 @@
 package io.github.ieperen3039.trainsinspace.Menu.Main;
 
 
-import io.github.ieperen3039.ngn.Camera.Camera;
 import io.github.ieperen3039.ngn.DataStructures.Generic.PairList;
 import io.github.ieperen3039.ngn.Tools.Logger;
 import io.github.ieperen3039.ngn.UserInterface.Components.*;
 import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.ListLayoutManager;
-import io.github.ieperen3039.trainsinspace.Camera.TycoonCamera;
-import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.ModLoader;
 import io.github.ieperen3039.trainsinspace.GameMap.DefaultMapGenerator;
 import io.github.ieperen3039.trainsinspace.GameMap.MapGeneratorMod;
 import io.github.ieperen3039.trainsinspace.Mods.Mod;
-import org.joml.Vector2f;
 import org.joml.Vector2i;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,15 +24,17 @@ public class NewGameFrame extends SFrame {
     private final SDropDown xSizeSelector;
     private final SDropDown ySizeSelector;
     private final PairList<SToggleButton, Mod> toggleList;
+    private final MenuFunctions dispatch;
     private final ModLoader modLoader;
-    private final Game game;
     private final STextComponent notice;
 
-    public NewGameFrame(final Game game, final ModLoader loader) {
+    public NewGameFrame(MenuFunctions dispatch, final ModLoader loader) {
         super("New Game Frame");
-        modLoader = loader;
+        this.dispatch = dispatch;
+        this.modLoader = loader;
+        this.mapGeneratorList = new ArrayList<>();
+
         List<Mod> modList = modLoader.allMods();
-        mapGeneratorList = new ArrayList<>();
         int nOfMods = modList.size();
         toggleList = new PairList<>(nOfMods);
 
@@ -50,11 +47,10 @@ public class NewGameFrame extends SFrame {
         // size selection
         SPanel sizeSelection = new SPanel(new ListLayoutManager(false), false);
         sizeSelection.add(new STextComponent("Size", MainMenu.TEXT_PROPERTIES));
-        this.game = game;
-        xSizeSelector = new SDropDown(game.gui(), 1, "100", "200", "500", "1000");
+        xSizeSelector = new SDropDown(dispatch.gui(), 1, "100", "200", "500", "1000");
         sizeSelection.add(xSizeSelector);
         sizeSelection.add(new STextComponent("X", MainMenu.TEXT_PROPERTIES));
-        ySizeSelector = new SDropDown(game.gui(), 1, "100", "200", "500", "1000");
+        ySizeSelector = new SDropDown(dispatch.gui(), 1, "100", "200", "500", "1000");
         sizeSelection.add(ySizeSelector);
         mainPanel.add(sizeSelection);
 
@@ -76,7 +72,7 @@ public class NewGameFrame extends SFrame {
 
         // generator selection
         mapGeneratorList.add(new DefaultMapGenerator(0));
-        mapGeneratorSelector = new SDropDown(game.gui(), MainMenu.BUTTON_PROPERTIES_STATIC, 0, mapGeneratorList, Mod::getModName);
+        mapGeneratorSelector = new SDropDown(dispatch.gui(), MainMenu.BUTTON_PROPERTIES_STATIC, 0, mapGeneratorList, Mod::getModName);
         mainPanel.add(mapGeneratorSelector);
 
         SButton propertiesComponent = new SButton("Set Generator Properties", () -> {
@@ -91,7 +87,7 @@ public class NewGameFrame extends SFrame {
             ));
             mapGeneratorSelector.addStateChangeListener(i -> frame.dispose());
 
-            game.gui().addFrame(frame, this.getX(), this.getY());
+            dispatch.gui().addFrame(frame, this.getX(), this.getY());
         });
 
         mainPanel.add(propertiesComponent);
@@ -156,22 +152,11 @@ public class NewGameFrame extends SFrame {
             modLoader.initMods(targets);
 
             if (targets.isEmpty()) throw new ModLoader.IllegalNumberOfModulesException("No mods selected");
-            game.map().generateNew(generatorMod);
 
-            // set camera to middle of map
-            Vector2f size = game.map().getSize();
-            Vector3f cameraFocus = new Vector3f(size.x / 2, size.y / 2, 0);
-            Camera cam = game.camera();
-
-            if (cam instanceof TycoonCamera tCam) {
-                Vector3f cameraEye = new Vector3f(cameraFocus).add(-20, -20, 20);
-                tCam.set(cameraFocus, cameraEye);
-            } else {
-                cam.set(cameraFocus);
-            }
+            dispatch.generateMap(generatorMod);
 
             // start
-            modLoader.startGame();
+            dispatch.startGame();
             this.setVisible(false);
 
         } catch (Exception e) {

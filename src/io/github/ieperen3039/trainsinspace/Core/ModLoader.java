@@ -2,35 +2,12 @@ package io.github.ieperen3039.trainsinspace.Core;
 
 import io.github.ieperen3039.trainsinspace.Mods.Mod;
 
-import java.io.File;
 import java.util.List;
 
 /**
  * @author Geert van Ieperen. Created on 5-10-2018.
  */
 public interface ModLoader {
-    /**
-     * starts a game with the loaded mods
-     */
-    void startGame();
-
-    /**
-     * stop a game, unload all mods
-     */
-    void stopGame();
-
-    /**
-     * save the current state of the game to a file
-     * @param file
-     */
-    void saveGame(File file);
-
-    /**
-     * loads a game state off a file and calls {@link #startGame()}
-     * @param file
-     */
-    void loadGame(File file);
-
     /**
      * Starts the given mods. The mods must be unloaded later by {@link #cleanMods()}
      * @param mods a list of mods to be loaded, which have not been started before.

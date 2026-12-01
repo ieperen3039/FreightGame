@@ -14,7 +14,7 @@ import java.util.List;
  * @author Geert van Ieperen. Created on 5-11-2018.
  */
 public class BuildMenu extends SPanel {
-    private static final SComponentProperties BUTTON_PROPERTIES = new SComponentProperties(250, 50);
+    private static final SComponentProperties BUTTON_PROPERTIES = new SComponentProperties(250, 50, true, false);
 
     public BuildMenu(Game game, Runnable closeAction) {
         super(new SingleElementLayout());
@@ -46,13 +46,13 @@ public class BuildMenu extends SPanel {
                 active ? new EntityRemover(game, removeElement) : null)
         );
 
-        SButton closeMenu = new SButton("Close", () -> {
+        SButton closeMenu = new SButton("Close", BUTTON_PROPERTIES, () -> {
             game.inputHandling().setMouseTool(null);
             closeAction.run();
         });
 
         add(SContainer.column(
-                typeChooser, buildTrack, buildStation, buildSignal, buildTrain, removeElement, closeMenu
+                typeChooser, buildTrack, buildStation, buildSignal, buildTrain, removeElement, new SFiller(), closeMenu
         ));
 
         setGrowthPolicy(false, false);
