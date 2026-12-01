@@ -27,6 +27,8 @@ public class MyDefaultMouseTool extends DefaultMouseTool {
             hoverMark = new Coloring.Marking(Color4f.GREY, Coloring.Priority.MOUSE_HOVER);
             entity.target().setMarking(hoverMark);
             return HandleResult.STOP;
+        } else {
+            hoverMark.invalidate();
         }
 
         return super.onHover(target, xDelta, yDelta, xSc, ySc);

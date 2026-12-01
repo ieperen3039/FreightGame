@@ -183,7 +183,7 @@ public class StationBuilder implements MouseTool {
 
         station.despawn(gameTime);
         game.inputHandling().setMouseTool(null);
-        return HandleResult.CONTINUE;
+        return HandleResult.DEACTIVATE;
     }
 
     private class Visuals extends MouseToolVisuals {
@@ -193,6 +193,8 @@ public class StationBuilder implements MouseTool {
 
         @Override
         public void draw(SGL gl, TickTime renderTime) {
+            if (station == null) return;
+
             if (isPositioned) {
                 station.draw(gl, renderTime);
             }
@@ -242,14 +244,6 @@ public class StationBuilder implements MouseTool {
             station.setSize(
                     nrOfPlatormChooser.getSelectedIndex(), platformCapacityChooser.getSelectedIndex()
             );
-        }
-
-        @Override
-        public void dispose() {
-            if (!isDisposed()) {
-                super.dispose();
-                StationBuilder.this.onDeactivate();
-            }
         }
     }
 }

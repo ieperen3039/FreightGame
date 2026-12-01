@@ -130,9 +130,9 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
         mainThread = Thread.currentThread();
 
         inputHandler.setSelectionLayers(
+                new UISelector(frameManager),
                 gameState,
-                new MapSelector(this, gameMap),
-                new UISelector(frameManager)
+                new MapSelector(this, gameMap)
         );
         inputHandler.setDefaultMouseTool(new MyDefaultMouseTool(this));
 
