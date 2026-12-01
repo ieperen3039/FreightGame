@@ -27,7 +27,4 @@ public class Settings extends io.github.ieperen3039.ngn.Settings.Settings implem
     public Color4f SUNLIGHT_COLOR = Color4f.rgb(255, 255, 200);
     public float SUNLIGHT_INTENSITY = 0.4f;
     public Vector3fc SUNLIGHT_POSITION = new Vector3f(-1, 1, 1.5f);
-
-    // TODO this is a global variable, not a setting
-    public boolean RENDER_COLLISION_BOX;
 }
