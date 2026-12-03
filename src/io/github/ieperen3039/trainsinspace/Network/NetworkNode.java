@@ -195,6 +195,10 @@ public class NetworkNode implements Serializable {
         return Collections.unmodifiableList(bDirection);
     }
 
+    public boolean hasEntriesA() { return !aDirection.isEmpty(); }
+
+    public boolean hasEntriesB() { return !bDirection.isEmpty(); }
+
     private static int getIndexOf(List<Direction> list, NetworkNode target) {
         return getIndexOf(list, target, d -> d.adjacent);
     }

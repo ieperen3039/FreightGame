@@ -99,11 +99,23 @@ public class RailNode implements Serializable {
 
     /**
      * @return if {@link #getNetworkNode()}{@link NetworkNode#isEnd() .isEnd()}, returns the direction vector in the
-     * empty direction. Otherwise return null
+     * empty direction. If not an end, or if unconnected, return null
      */
     public Vector3fc getOpenDirection() {
-        if (!networkNode.isEnd()) return null;
-        return networkNode.getEntriesA().isEmpty() ? direction : new Vector3f(direction).negate();
+        if (!networkNode.hasEntriesA()) {
+            if (networkNode.hasEntriesB()) {
+                return direction;
+            } else {
+                // disconnected on both sides
+                return null;
+            }
+        } else {
+            if (networkNode.hasEntriesB()) {
+                return null;
+            } else {
+                return new Vector3f(direction).negate();
+            }
+        }
     }
 
     @Override
