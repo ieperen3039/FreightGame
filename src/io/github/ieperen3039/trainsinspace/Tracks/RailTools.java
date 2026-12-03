@@ -461,6 +461,22 @@ public final class RailTools {
     }
 
     /**
+     * Tests whether the normalized XY-plane dot product exceeds {@code threshold}.
+     *
+     * @param opposite whether the vectors must point in opposite XY directions
+     */
+    private static boolean approximatelyParallelXY(Vector3fc a, Vector3fc b, float threshold, boolean opposite) {
+        float dotXY = a.x() * b.x() + a.y() * b.y();
+        if (opposite) dotXY = -dotXY;
+        if (dotXY <= 0f) return false;
+
+        float aLengthSquaredXY = a.x() * a.x() + a.y() * a.y();
+        float bLengthSquaredXY = b.x() * b.x() + b.y() * b.y();
+
+        return dotXY * dotXY > threshold * threshold * aLengthSquaredXY * bLengthSquaredXY;
+    }
+
+    /**
      * factory method for creating two track pieces connecting two directional nodes
      *
      * @param game                 the game instance
@@ -491,12 +507,12 @@ public final class RailTools {
         // minus as we only consider the case where aDirection and bDirection are opposite
         // (note that MIN_CONNECT_DOT is near 1)
         // TODO 2d math instead
-        if (-aDirection.dot(bDirection) > MIN_CONNECT_DOT) {
+        if (approximatelyParallelXY(aDirection, bDirection, MIN_CONNECT_DOT, true)) {
             Vector3f aToB = new Vector3f(bPos).sub(aPos);
             Vector3f middle = new Vector3f(aToB).mul(0.5f).add(aPos);
             float offset = getOffset(aNode, aDirection, signalDistance);
 
-            if (aToB.normalize().dot(aDirection) > MIN_CONNECT_DOT) {
+            if (approximatelyParallelXY(aToB, aDirection, MIN_CONNECT_DOT, false)) {
                 return getStraightPieces(game, aNode, bPos, bNode, signalDistance, offset);
 
             } else {
