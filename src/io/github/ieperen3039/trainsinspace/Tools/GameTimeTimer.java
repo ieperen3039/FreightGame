@@ -69,7 +69,7 @@ public class GameTimeTimer implements TickTimeTimer, Serializable {
     private double getTrueSecondsSinceLastUpdate() {
         long now = System.currentTimeMillis();
 
-        if (trueLoopStartMillis < now) {
+        if (trueLoopStartMillis > now) {
             return 0;
         }
 
