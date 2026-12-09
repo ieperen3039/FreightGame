@@ -6,7 +6,6 @@ import io.github.ieperen3039.ngn.DataStructures.Generic.PairList;
 import io.github.ieperen3039.ngn.InputHandling.KeyControl;
 import io.github.ieperen3039.ngn.Rendering.Material;
 import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
-import io.github.ieperen3039.ngn.Rendering.Shaders.ClickShader;
 import io.github.ieperen3039.ngn.Rendering.Shaders.MaterialShader;
 import io.github.ieperen3039.ngn.Rendering.Shapes.GenericShapes;
 import io.github.ieperen3039.ngn.Rendering.Shapes.Shape;
@@ -199,15 +198,12 @@ public class StationImpl extends Storage implements Station {
             gl.scale(length / 2, realWidth / 2, HEIGHT / 2);
             gl.render(GenericShapes.CUBE, entityId);
 
-            boolean isClickShader = gl.getShader() instanceof ClickShader;
-            if (!isClickShader) {
-                gl.translate(0, 0, -1f);
-                gl.scale(1, 1, HEIGHT_BELOW_STATION / HEIGHT);
-                gl.translate(0, 0, -1f);
-                Color4f color = coloring.getColor();
-                MaterialShader.ifPresent(gl, m -> m.setMaterial(Material.ROUGH, color));
-                gl.render(GenericShapes.CUBE, entityId);
-            }
+            gl.translate(0, 0, -1f);
+            gl.scale(1, 1, HEIGHT_BELOW_STATION / HEIGHT);
+            gl.translate(0, 0, -1f);
+            Color4f color = coloring.getColor();
+            MaterialShader.ifPresent(gl, m -> m.setMaterial(Material.ROUGH, color));
+            gl.render(GenericShapes.CUBE, entityId);
         }
         gl.popMatrix();
     }
