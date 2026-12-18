@@ -198,7 +198,7 @@ public class HeightMap extends GridMap {
         ShaderProgram shader = gl.getShader();
 
         if (shader instanceof MaterialShader mat) {
-            mat.setMaterial(Material.ROUGH, new Color4f(0, 0.8f, 0));
+            mat.setMaterial(Material.ROUGH, Color4f.hex(0xc9876a));
         }
         if (shader instanceof BlinnPhongShader bps) {
 //            TODO bps.setHeightLines(true);
