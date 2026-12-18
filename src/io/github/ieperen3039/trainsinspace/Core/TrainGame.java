@@ -176,6 +176,12 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
         permanentMods = JarModReader.filterInitialisationMods(allMods, this);
         gameLights.addDirectionalLight(Vectors.Z, Color4f.BLACK, 0);
 
+        // shadow depth map
+        renderer.renderSequence(gameLights.createShadowPass())
+                .add((gl, time)-> gameLights.update())
+                .add(gameMap::draw)
+                .add(gameState::draw);
+        // primary visuals
         renderer.renderSequence(new BPShadowShader())
                 .add(gameLights::draw)
                 .add(gameMap::draw)
