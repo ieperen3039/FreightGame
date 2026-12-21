@@ -59,7 +59,7 @@ public class MainMenu extends SFrame {
     private final SFrame newGameFrame;
 
     public MainMenu(MenuFunctions dispatch, ModLoader modManager) {
-        super("Main Menu", 400, 500, false);
+        super("Main Menu", 400, 500, false, 50);
         this.dispatch = dispatch;
 
         newGameFrame = new NewGameFrame(dispatch, modManager);
@@ -69,7 +69,7 @@ public class MainMenu extends SFrame {
         Scenario firstScenario = getFileScenario("first");
 
         setMainPanel(SContainer.row(
-                new SFiller(),
+                SFiller.horizontal(),
                 SContainer.column(
                         new SButton("Start new game", MAIN_BUTTON_PROPERTIES, this::showNewGame),
                         new SButton("Load Game", MAIN_BUTTON_PROPERTIES, () -> dispatch.loadGame(TrainGame.SAVE_FILE)),
@@ -80,7 +80,7 @@ public class MainMenu extends SFrame {
                         SFiller.vertical(),
                         new SButton("Exit game", MAIN_BUTTON_PROPERTIES, dispatch::exitGame)
                 ),
-                new SFiller()
+                SFiller.horizontal()
         ));
     }
 

@@ -16,33 +16,35 @@ import java.util.EnumSet;
 import static io.github.ieperen3039.ngn.UserInterface.Rendering.NVGOverlay.Alignment.*;
 
 /**
- * Flat slate plates with chamfered corners; buttons are Windows-95 style bevels that pop out and in.
+ * Flat slate plates with chamfered corners; toggle buttons are Windows-95 style bevels that pop out and in.
  * Colour roles: brass/amber = interactive or emphasised, teal = read-only data.
  */
 public class TrainGameLookAndFeel implements SFrameLookAndFeel {
-    private static final NGFont FONT = NGFont.LUCIDA_CONSOLE;
-    private static final int TEXT_SIZE_REGULAR = 12;
-    private static final int TEXT_SIZE_LARGE = 16;
+    public static final NGFont FONT = NGFont.LUCIDA_CONSOLE;
+    public static final int TEXT_SIZE_REGULAR = 12;
+    public static final int TEXT_SIZE_LARGE = 16;
 
     /** size of the cut corners in pixels */
-    private static final int CHAMFER = 6;
-    private static final int PANEL_CHAMFER = 8;
+    public static final int STROKE_WIDTH = 2;
+    public static final int CHAMFER = 10;
+    public static final int PANEL_CHAMFER = CHAMFER + 2;
+    public static final int INHERENT_MARGIN = 2;
 
     // plates are a single flat colour
-    private static final Color4f PANEL_COLOR = Color4f.hex(0x1f2630);
-    private static final Color4f FIELD_COLOR = Color4f.hex(0x151a21);
-    private static final Color4f BUTTON_COLOR = Color4f.hex(0x2a3340);
-    private static final Color4f BUTTON_HOVER_COLOR = Color4f.hex(0x344052);
-    private static final Color4f BUTTON_DISABLED_COLOR = Color4f.hex(0x232b36);
+    public static final Color4f PANEL_COLOR = Color4f.hex(0x1f2630);
+    public static final Color4f FIELD_COLOR = Color4f.hex(0x151a21);
+    public static final Color4f BUTTON_COLOR = Color4f.hex(0x2a3340);
+    public static final Color4f BUTTON_HOVER_COLOR = Color4f.hex(0x344052);
+    public static final Color4f BUTTON_DISABLED_COLOR = Color4f.hex(0x232b36);
 
     // bevel edges, only used on things that can be pressed
-    private static final Color4f BEVEL_LIGHT = Color4f.hex(0x4a5a6e);
-    private static final Color4f BEVEL_DARK = Color4f.hex(0x12171d);
+    public static final Color4f BEVEL_LIGHT = Color4f.hex(0x4a5a6e);
+    public static final Color4f BEVEL_DARK = Color4f.hex(0x12171d);
 
-    private static final Color4f TEXT_COLOR = Color4f.hex(0xd7dee7);
-    private static final Color4f TEXT_DISABLED_COLOR = Color4f.hex(0x5a6678);
-    private static final Color4f TEXT_EMPHASIS_COLOR = Color4f.hex(0xe8b860); // brass
-    private static final Color4f PROGRESS_FILL_COLOR = Color4f.hex(0x6fe0c8); // phosphor teal
+    public static final Color4f TEXT_COLOR = Color4f.hex(0xd7dee7);
+    public static final Color4f TEXT_DISABLED_COLOR = Color4f.hex(0x5a6678);
+    public static final Color4f TEXT_EMPHASIS_COLOR = Color4f.hex(0xe8b860); // brass
+    public static final Color4f PROGRESS_FILL_COLOR = Color4f.hex(0x6fe0c8); // phosphor teal
 
     private NVGOverlay.Painter painter;
 
@@ -60,10 +62,10 @@ public class TrainGameLookAndFeel implements SFrameLookAndFeel {
 
     @Override
     public void draw(UIComponentType type, UIState state, Vector2ic pos, Vector2ic size, Color4f color) {
-        int x = pos.x();
-        int y = pos.y();
-        int width = size.x();
-        int height = size.y();
+        int x = pos.x() + INHERENT_MARGIN;
+        int y = pos.y() + INHERENT_MARGIN;
+        int width = size.x() - 2 * INHERENT_MARGIN;
+        int height = size.y() - 2 * INHERENT_MARGIN;
 
         switch (type) {
             case SCROLL_BAR_BACKGROUND:
@@ -74,7 +76,13 @@ public class TrainGameLookAndFeel implements SFrameLookAndFeel {
             case ICON_BUTTON:
             case SCROLL_BAR_DRAG_ELEMENT:
             case DROP_DOWN_HEAD:
-                drawButton(x, y, width, height, state, color);
+                chamfered(x, y, width, height, CHAMFER, color == null ? getColor(state) : color);
+                break;
+
+            case TOGGLE_BUTTON:
+                chamfered(x, y, width, height, CHAMFER, color == null ? getColor(state) : color);
+                // popped out normally, popped in while held
+                bevel(x, y, width, height, state != UIState.ACTIVATED);
                 break;
 
             case INPUT_FIELD:
@@ -99,23 +107,13 @@ public class TrainGameLookAndFeel implements SFrameLookAndFeel {
         }
     }
 
-    private void drawButton(int x, int y, int width, int height, UIState state, Color4f color) {
-        Color4f fill = color;
-        if (fill == null) {
-            fill = switch (state) {
-                case ENABLED -> BUTTON_COLOR;
-                case HOVERED -> BUTTON_HOVER_COLOR;
-                case ACTIVATED -> BUTTON_COLOR;
-                case DISABLED -> BUTTON_DISABLED_COLOR;
-            };
-        }
-
-        chamfered(x, y, width, height, CHAMFER, fill);
-
-        if (state != UIState.DISABLED) {
-            // popped out normally, popped in while held
-            bevel(x, y, width, height, state != UIState.ACTIVATED);
-        }
+    private static Color4f getColor(UIState state) {
+        return switch (state) {
+            case ENABLED -> BUTTON_COLOR;
+            case HOVERED -> BUTTON_HOVER_COLOR;
+            case ACTIVATED -> BUTTON_COLOR;
+            case DISABLED -> BUTTON_DISABLED_COLOR;
+        };
     }
 
     /** a flat filled rectangle with cut corners */
@@ -129,12 +127,10 @@ public class TrainGameLookAndFeel implements SFrameLookAndFeel {
 
         painter.polygon(color, color, 0,
                 new Vector2i(x + c, y),
-                new Vector2i(xMax - c, y),
-                new Vector2i(xMax, y + c),
+                new Vector2i(xMax, y),
                 new Vector2i(xMax, yMax - c),
                 new Vector2i(xMax - c, yMax),
-                new Vector2i(x + c, yMax),
-                new Vector2i(x, yMax - c),
+                new Vector2i(x, yMax),
                 new Vector2i(x, y + c)
         );
     }
@@ -154,18 +150,20 @@ public class TrainGameLookAndFeel implements SFrameLookAndFeel {
         int c = CHAMFER;
 
         // top edge, chamfer, left edge
-        painter.line(1, topLeft,
-                new Vector2i(xMax - c, y + 1),
-                new Vector2i(x + c, y + 1),
-                new Vector2i(x + 1, y + c),
-                new Vector2i(x + 1, yMax - c)
+        painter.line(
+                STROKE_WIDTH, topLeft,
+                new Vector2i(xMax, y),
+                new Vector2i(x + c, y),
+                new Vector2i(x, y + c),
+                new Vector2i(x, yMax)
         );
         // bottom edge, chamfer, right edge
-        painter.line(1, bottomRight,
-                new Vector2i(xMax - 1, y + c),
-                new Vector2i(xMax - 1, yMax - c),
-                new Vector2i(xMax - c, yMax - 1),
-                new Vector2i(x + c, yMax - 1)
+        painter.line(
+                STROKE_WIDTH, bottomRight,
+                new Vector2i(xMax, y),
+                new Vector2i(xMax, yMax - c),
+                new Vector2i(xMax - c, yMax),
+                new Vector2i(x, yMax)
         );
     }
 
