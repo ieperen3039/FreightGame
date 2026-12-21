@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame.Build;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build;
 
 import io.github.ieperen3039.ngn.AssetHandling.Asset;
 import io.github.ieperen3039.ngn.AssetHandling.GeneratorAsset;
@@ -22,9 +22,9 @@ import io.github.ieperen3039.trainsinspace.InputHandling.InputMapping;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseTargetEntity;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseTargetMap;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseToolVisuals;
-import io.github.ieperen3039.trainsinspace.Menu.Main.MainMenu;
 import io.github.ieperen3039.trainsinspace.Tools.Rays;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackType;
+import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.joml.*;
 import org.joml.Math;
 import org.joml.primitives.Rayf;

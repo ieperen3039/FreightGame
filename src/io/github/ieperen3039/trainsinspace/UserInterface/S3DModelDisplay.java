@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu;
+package io.github.ieperen3039.trainsinspace.UserInterface;
 
 import io.github.ieperen3039.ngn.Camera.Camera;
 import io.github.ieperen3039.ngn.Camera.StaticCamera;

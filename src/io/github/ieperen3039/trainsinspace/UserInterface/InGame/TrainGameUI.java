@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame;
 
 import io.github.ieperen3039.ngn.AssetHandling.Asset;
 import io.github.ieperen3039.ngn.Tools.Logger;
@@ -10,16 +10,16 @@ import io.github.ieperen3039.ngn.UserInterface.Rendering.SFrameLookAndFeel;
 import io.github.ieperen3039.ngn.UserInterface.SComponentProperties;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.TrainGame;
-import io.github.ieperen3039.trainsinspace.Menu.InGame.Build.BuildMenu;
-import io.github.ieperen3039.trainsinspace.Menu.InGame.Overviews.TrainOverview;
-import io.github.ieperen3039.trainsinspace.Menu.Main.MenuFunctions;
 import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
 import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildMenu;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews.TrainOverview;
+import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
 
 import java.util.stream.Stream;
 
-import static io.github.ieperen3039.trainsinspace.Menu.Main.MainMenu.*;
+import static io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu.*;
 
 /**
  * @author Geert van Ieperen created on 2-9-2020.

@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame.Build;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.SToggleButton;
 import io.github.ieperen3039.trainsinspace.Core.Game;

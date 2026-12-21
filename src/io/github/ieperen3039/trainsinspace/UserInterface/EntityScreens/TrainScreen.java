@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.EntityScreens;
+package io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens;
 
 
 import io.github.ieperen3039.ngn.UserInterface.Components.SActiveTextComponent;

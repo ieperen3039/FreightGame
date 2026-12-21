@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame.Build;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.*;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.NGFont;
@@ -8,10 +8,10 @@ import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.PlayerStatus;
 import io.github.ieperen3039.trainsinspace.DataStructures.Valuta;
 import io.github.ieperen3039.trainsinspace.Entities.*;
-import io.github.ieperen3039.trainsinspace.Menu.EntityScreens.TrainScreen;
-import io.github.ieperen3039.trainsinspace.Menu.Main.MainMenu;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackType;
+import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
+import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 
 import java.util.ArrayList;
 import java.util.List;

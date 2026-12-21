@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame.Build;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.SToggleButton;
 import io.github.ieperen3039.trainsinspace.Core.Game;
@@ -6,8 +6,8 @@ import io.github.ieperen3039.trainsinspace.Entities.Locomotive;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.Entities.Wagon;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.EntityActionTool;
-import io.github.ieperen3039.trainsinspace.Menu.EntityScreens.TrainScreen;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
+import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
 
 import java.util.List;
 

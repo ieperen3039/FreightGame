@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.Main;
+package io.github.ieperen3039.trainsinspace.UserInterface.Main;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.SButton;
 import io.github.ieperen3039.ngn.UserInterface.Components.SContainer;

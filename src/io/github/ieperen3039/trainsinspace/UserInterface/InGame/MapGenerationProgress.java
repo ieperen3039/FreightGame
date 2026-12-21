@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.SFiller;
 import io.github.ieperen3039.ngn.UserInterface.Components.SFrame;

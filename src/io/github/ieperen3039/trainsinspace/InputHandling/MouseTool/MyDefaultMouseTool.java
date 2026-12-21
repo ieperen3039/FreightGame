@@ -9,7 +9,7 @@ import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.InputHandling.InputMapping;
-import io.github.ieperen3039.trainsinspace.Menu.EntityScreens.TrainScreen;
+import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
 
 public class MyDefaultMouseTool extends DefaultMouseTool {
     private final Game game;

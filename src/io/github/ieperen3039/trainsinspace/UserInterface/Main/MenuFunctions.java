@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.Main;
+package io.github.ieperen3039.trainsinspace.UserInterface.Main;
 
 import io.github.ieperen3039.ngn.UserInterface.FrameManagers.FrameManager;
 import io.github.ieperen3039.trainsinspace.Content.Scenario.Scenario;

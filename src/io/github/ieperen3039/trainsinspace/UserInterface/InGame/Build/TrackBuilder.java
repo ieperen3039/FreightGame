@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame.Build;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build;
 
 import io.github.ieperen3039.ngn.DataStructures.Generic.Color4f;
 import io.github.ieperen3039.ngn.InputHandling.MouseTools.MouseTarget;

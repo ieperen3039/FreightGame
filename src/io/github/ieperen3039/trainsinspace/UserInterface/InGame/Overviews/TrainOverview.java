@@ -1,4 +1,4 @@
-package io.github.ieperen3039.trainsinspace.Menu.InGame.Overviews;
+package io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.*;
 import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.SingleElementLayout;
@@ -6,8 +6,8 @@ import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.PlayerStatus;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.Entities.TrainElement;
-import io.github.ieperen3039.trainsinspace.Menu.EntityScreens.TrainScreen;
-import io.github.ieperen3039.trainsinspace.Menu.Main.MainMenu;
+import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
+import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;

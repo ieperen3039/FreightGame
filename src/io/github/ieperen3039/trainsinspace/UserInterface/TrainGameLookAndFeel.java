@@ -1,18 +1,17 @@
-package io.github.ieperen3039.trainsinspace.Menu;
+package io.github.ieperen3039.trainsinspace.UserInterface;
 
-import java.nio.ByteBuffer;
-import java.util.EnumSet;
-
-import org.joml.Vector2i;
-import org.joml.Vector2ic;
-
-import io.github.ieperen3039.ngn.Version;
 import io.github.ieperen3039.ngn.Core.RenderManager;
 import io.github.ieperen3039.ngn.DataStructures.Generic.Color4f;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.NGFont;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.NGFont.TextType;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.NVGOverlay;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.SFrameLookAndFeel;
+import io.github.ieperen3039.ngn.Version;
+import org.joml.Vector2i;
+import org.joml.Vector2ic;
+
+import java.nio.ByteBuffer;
+import java.util.EnumSet;
 
 import static io.github.ieperen3039.ngn.UserInterface.Rendering.NVGOverlay.Alignment.*;
 

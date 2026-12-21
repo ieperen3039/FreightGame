@@ -5,7 +5,7 @@ import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.ListLayoutManager;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.EntityActionTool;
-import io.github.ieperen3039.trainsinspace.Menu.Main.MainMenu;
+import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.Serializable;
