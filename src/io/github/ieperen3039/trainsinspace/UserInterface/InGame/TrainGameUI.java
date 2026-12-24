@@ -13,7 +13,7 @@ import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
 import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
-import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildMenu;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildRail;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Inspector.EntityPage;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews.TrainOverview;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
@@ -50,6 +50,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
     private static final SComponentProperties MONEY_TEXT_PROPERTIES = new SComponentProperties(
             200, 30, false, false, NGFont.TextType.TITLE, SFrameLookAndFeel.Alignment.LEFT_MIDDLE
     );
+    private static final SComponentProperties RAIL_BUTTON_PROPERTIES = new SComponentProperties(110, 44, true, false);
     private static final String DEFAULT_HINT = "Click on a train, station or signal to inspect it";
 
     private final Game game;
@@ -88,15 +89,15 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
 
     private SContainer getRail(Game game) {
         return new DockPanel(SContainer.column(
-                new BuildMenu(game),
+                new BuildRail(game, this),
                 SFiller.vertical(),
-                new SButton("Overview", BUTTON_PROPERTIES_STRETCH, () -> showOverlay(new UIPage("Trains") {
+                new SButton("Overview", RAIL_BUTTON_PROPERTIES, () -> showOverlay(new UIPage("Trains") {
                     @Override
                     protected SComponent createContent() {
                         return new TrainOverview(game);
                     }
                 }))
-        ));
+        )).setGrowthPolicy(false, true);
     }
 
     @Override

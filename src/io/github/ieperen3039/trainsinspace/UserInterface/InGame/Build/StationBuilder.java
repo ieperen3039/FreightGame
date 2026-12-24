@@ -11,8 +11,7 @@ import io.github.ieperen3039.ngn.Rendering.MeshLoading.Mesh;
 import io.github.ieperen3039.ngn.Rendering.Shaders.MaterialShader;
 import io.github.ieperen3039.ngn.Tools.TickTime;
 import io.github.ieperen3039.ngn.Tools.Vectors;
-import io.github.ieperen3039.ngn.UserInterface.Components.*;
-import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.GridLayoutManager;
+import io.github.ieperen3039.ngn.UserInterface.Components.SToggleButton;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Entities.Shapes;
 import io.github.ieperen3039.trainsinspace.Entities.StationGhost;
@@ -24,14 +23,12 @@ import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseTargetMa
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseToolVisuals;
 import io.github.ieperen3039.trainsinspace.Tools.Rays;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackType;
-import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.joml.*;
 import org.joml.Math;
 import org.joml.primitives.Rayf;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Consumer;
 
 import static io.github.ieperen3039.trainsinspace.Entities.StationImpl.PLATFORM_SIZE;
 
@@ -45,44 +42,42 @@ public class StationBuilder implements MouseTool {
 
     private static final Map<Float, Asset<Mesh>> meshes = new HashMap<>();
 
-    private static final String[] numbers = new String[12];
-
-    static {
-        for (int i = 0; i < numbers.length; i++) {
-            numbers[i] = String.valueOf(i);
-        }
-    }
-
     protected final Runnable deactivation;
     private final Game game;
-    private final TrackType trackType;
-    private StationGhost station;
-    private SizeSelector selector;
+    private TrackType trackType;
+    private final StationGhost station;
+    private volatile boolean isActive = false;
     private boolean isPositioned = false;
     private Vector3f cursorPosition = new Vector3f();
     private boolean cursorIsOnMap = false;
     private Vector3fc placementPos;
 
-    public StationBuilder(Game game, SToggleButton source, TrackType trackType) {
+    public StationBuilder(
+            Game game, SToggleButton source, TrackType trackType, int numberOfPlatforms, int length
+    ) {
         this.game = game;
         this.trackType = trackType;
         this.deactivation = () -> source.setActive(false);
-        this.selector = null;
+        this.station = new StationGhost(game, numberOfPlatforms, length);
+    }
+
+    public void setType(TrackType trackType) {
+        this.trackType = trackType;
+    }
+
+    public void setSize(int numberOfPlatforms, int length) {
+        station.setSize(numberOfPlatforms, length);
     }
 
     @Override
     public void onActivate() {
-        this.station = new StationGhost(game, 1, 6);
-        this.selector = new SizeSelector();
-        // TODO move this out of the MouseTool
-        game.gui().addFrame(selector);
+        isActive = true;
         game.state().addEntity(new Visuals());
     }
 
     @Override
     public void onDeactivate() {
-        station = null;
-        selector.dispose();
+        isActive = false;
         deactivation.run();
     }
 
@@ -188,13 +183,11 @@ public class StationBuilder implements MouseTool {
 
     private class Visuals extends MouseToolVisuals {
         public Visuals() {
-            super(selector);
+            super(() -> isActive);
         }
 
         @Override
         public void draw(SGL gl, TickTime renderTime) {
-            if (station == null) return;
-
             if (isPositioned) {
                 station.draw(gl, renderTime);
             }
@@ -213,37 +206,6 @@ public class StationBuilder implements MouseTool {
                 }
                 gl.popMatrix();
             }
-        }
-    }
-
-    private class SizeSelector extends SFrame {
-        // TODO remember previous setting
-        SizeSelector() {
-            super("Station Size");
-            GridLayoutManager layout = new GridLayoutManager(2, 2);
-            SPanel panel = new SPanel(layout);
-
-            SDropDown platformCapacityChooser = new SDropDown(game.gui(), (int) station.getLength(), numbers);
-            SDropDown nrOfPlatormChooser = new SDropDown(game.gui(), station.getNumberOfPlatforms(), numbers);
-
-            Consumer<Integer> changeListener = (i) -> setSize(platformCapacityChooser, nrOfPlatormChooser);
-
-            platformCapacityChooser.addStateChangeListener(changeListener);
-            nrOfPlatormChooser.addStateChangeListener(changeListener);
-
-            panel.add(new STextComponent("Wagons per platform", MainMenu.TEXT_PROPERTIES));
-            panel.add(platformCapacityChooser);
-            panel.add(new STextComponent("Number of platforms", MainMenu.TEXT_PROPERTIES));
-            panel.add(nrOfPlatormChooser);
-
-            setMainPanel(panel);
-            pack();
-        }
-
-        private void setSize(SDropDown platformCapacityChooser, SDropDown nrOfPlatormChooser) {
-            station.setSize(
-                    nrOfPlatormChooser.getSelectedIndex(), platformCapacityChooser.getSelectedIndex()
-            );
         }
     }
 }

@@ -7,7 +7,6 @@ import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Rendering.Shaders.ClickShader;
 import io.github.ieperen3039.ngn.Tools.Logger;
 import io.github.ieperen3039.ngn.Tools.TickTime;
-import io.github.ieperen3039.ngn.UserInterface.Components.SFrame;
 import io.github.ieperen3039.ngn.UserInterface.Components.SToggleButton;
 import io.github.ieperen3039.trainsinspace.Core.Coloring;
 import io.github.ieperen3039.trainsinspace.Core.Game;
@@ -37,18 +36,18 @@ public class TrackBuilder implements MouseTool {
     private static final float ENDNODE_SELECTION_MARGIN = 0.5f;
     private final Game game;
     protected final Runnable deactivation;
-    private final TrackType type;
+    private TrackType type;
     private RailNode firstNode;
     private Vector3fc firstPosition;
 
-    private final TrackTypeGhost ghostType;
+    private TrackTypeGhost ghostType;
     private AtomicReference<List<TrackPiece>> ghostTracks = new AtomicReference<>(Collections.emptyList());
     // TODO UI option to change signal distance
     private float signalDistance = 10f;
     private Coloring.Marking mark = new Coloring.Marking();
     private Vector3f cursorPosition;
     private float cursorBaseHeight;
-    private SFrame selector;
+    private volatile boolean isActive = false;
 
     /**
      * this mousetool lets the player place a track by clicking on the map
@@ -62,6 +61,16 @@ public class TrackBuilder implements MouseTool {
         this.deactivation = () -> source.setActive(false);
         this.type = type;
         this.ghostType = new TrackTypeGhost(type);
+    }
+
+    /** changes the type of track to place, and starts a new track */
+    public void setType(TrackType type) {
+        this.type = type;
+        this.ghostType = new TrackTypeGhost(type);
+        firstNode = null;
+        firstPosition = null;
+        mark.invalidate();
+        swapGhostTracks(Collections.emptyList());
     }
 
     @Override
@@ -354,8 +363,8 @@ public class TrackBuilder implements MouseTool {
 
     @Override
     public void onActivate() {
-        selector = new SFrame("Track builder");
-        game.state().addEntity(new MouseToolVisuals(selector) {
+        isActive = true;
+        game.state().addEntity(new MouseToolVisuals(() -> isActive) {
             @Override
             public void draw(SGL gl, TickTime renderTime) {
                 if (gl.getShader() instanceof ClickShader) return;
@@ -369,10 +378,10 @@ public class TrackBuilder implements MouseTool {
 
     @Override
     public void onDeactivate() {
+        isActive = false;
         swapGhostTracks(Collections.emptyList());
         deactivation.run();
         mark.invalidate();
-        selector.dispose();
     }
 
     @Override

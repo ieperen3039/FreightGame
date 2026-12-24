@@ -4,7 +4,6 @@ import io.github.ieperen3039.ngn.InputHandling.MouseTools.MouseTarget;
 import io.github.ieperen3039.ngn.InputHandling.MouseTools.MouseTool;
 import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Tools.TickTime;
-import io.github.ieperen3039.ngn.UserInterface.Components.SFrame;
 import io.github.ieperen3039.ngn.UserInterface.Components.SToggleButton;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.InputHandling.InputMapping;
@@ -24,7 +23,7 @@ public class SignalBuilder implements MouseTool {
     private final Game game;
     protected final Runnable deactivation;
     private SignalEntity ghostSignal;
-    private SFrame selector;
+    private volatile boolean isActive = false;
 
     public SignalBuilder(Game game, SToggleButton source) {
         this.game = game;
@@ -106,8 +105,8 @@ public class SignalBuilder implements MouseTool {
 
     @Override
     public void onActivate() {
-        selector = new SFrame("Signal builder");
-        game.state().addEntity(new MouseToolVisuals(selector) {
+        isActive = true;
+        game.state().addEntity(new MouseToolVisuals(() -> isActive) {
             @Override
             public void draw(SGL gl, TickTime renderTime) {
                 if (ghostSignal != null) {
@@ -119,7 +118,7 @@ public class SignalBuilder implements MouseTool {
 
     @Override
     public void onDeactivate() {
+        isActive = false;
         deactivation.run();
-        selector.dispose();
     }
 }
