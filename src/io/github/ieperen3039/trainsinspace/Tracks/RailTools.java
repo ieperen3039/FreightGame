@@ -1,5 +1,6 @@
 package io.github.ieperen3039.trainsinspace.Tracks;
 
+import io.github.ieperen3039.ngn.DataStructures.Generic.Pair;
 import io.github.ieperen3039.ngn.Tools.Vectors;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
@@ -7,10 +8,7 @@ import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import org.joml.*;
 import org.joml.Math;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 import static java.lang.StrictMath.PI;
 
@@ -329,35 +327,41 @@ public final class RailTools {
 
         Vector3f antiDirection = new Vector3f(aDirection).negate();
         List<NetworkNode.Direction> predecessors = aNode.getEntriesFromDirection(antiDirection);
-        float distanceToSignal = getDistanceToSignal(aNode, predecessors);
+        float distanceToSignal = getDistanceToSignal(aNode, predecessors, signalDistance);
         return Math.max(signalDistance - distanceToSignal, 0);
     }
 
     /**
-     * @param list one of the lists of the networknode of {@code node}
-     * @return the shortest distance from {@code node} to any signal in {@code list}. If no signal is found, return
-     * {@link Float#POSITIVE_INFINITY}
+     * @param list  one of the lists of the networknode of {@code node}
+     * @param limit the distance after which the search is stopped
+     * @return the shortest distance from {@code node} to any signal in {@code list}. If no signal is found within
+     * {@code limit}, return {@link Float#POSITIVE_INFINITY}
      */
-    private static float getDistanceToSignal(RailNode node, List<NetworkNode.Direction> list) {
-        float shortest = Float.POSITIVE_INFINITY;
+    private static float getDistanceToSignal(RailNode node, List<NetworkNode.Direction> list, float limit) {
+        Queue<Step> open = new PriorityQueue<>(Comparator.comparingDouble(Step::distance));
         for (NetworkNode.Direction entry : list) {
-            TrackPiece trackPiece = entry.trackPiece;
+            open.add(new Step(entry.trackPiece, node, entry.trackPiece.getLength()));
+        }
 
-            RailNode other = trackPiece.getNot(node);
-            float length = trackPiece.getLength();
+        // a track may be passed in both directions
+        Set<Pair<TrackPiece, RailNode>> seen = new HashSet<>();
+        while (!open.isEmpty()) {
+            Step step = open.remove();
+            if (step.distance >= limit) break;
+            if (!seen.add(new Pair<>(step.track, step.from))) continue;
 
-            if (!other.hasSignal()) {
-                List<NetworkNode.Direction> next = other.getNetworkNode().getNext(trackPiece);
-                length += getDistanceToSignal(other, next);
-            }
+            RailNode other = step.track.getNot(step.from);
+            if (other.hasSignal()) return step.distance;
 
-            if (length < shortest) {
-                shortest = length;
+            for (NetworkNode.Direction entry : other.getNetworkNode().getNext(step.track)) {
+                open.add(new Step(entry.trackPiece, other, step.distance + entry.trackPiece.getLength()));
             }
         }
 
-        return shortest;
+        return Float.POSITIVE_INFINITY;
     }
+
+    private record Step(TrackPiece track, RailNode from, float distance) { }
 
     /**
      * splits the given track into two tracks on the given fraction. this trackpiece is despawned as if calling {@link
@@ -409,13 +413,7 @@ public final class RailTools {
         game.state().addEntity(bConnection);
 
         // this replaces the addConnection
-        NetworkNode.insertNode(
-                aNode.getNetworkNode(), bNode.getNetworkNode(), newNode.getNetworkNode(),
-                aConnection, bConnection
-        );
-
-        invalidateSignals(aConnection, aNode, new ArrayList<>(0));
-        invalidateSignals(bConnection, bNode, new ArrayList<>(0));
+        NetworkNode.insertNode(trackPiece, newNode.getNetworkNode(), aConnection, bConnection);
 
         assert aConnection.isValid() : aConnection;
         assert bConnection.isValid() : bConnection;
@@ -432,14 +430,7 @@ public final class RailTools {
      */
     public static void removeTrackPiece(TrackPiece trackPiece, double gameTime) {
         assert trackPiece.isValid();
-        RailNode aNode = trackPiece.getStartNode();
-        RailNode bNode = trackPiece.getEndNode();
-        invalidateSignals(trackPiece); // first invalidate all connected signals
-
-        TrackPiece oldPiece = NetworkNode.removeConnection(aNode.getNetworkNode(), bNode.getNetworkNode());
-        assert oldPiece == trackPiece :
-                "Nodes were connected with double tracks: " + oldPiece + " and " + trackPiece;
-
+        NetworkNode.removeConnection(trackPiece);
         trackPiece.despawn(gameTime);
     }
 
@@ -654,34 +645,5 @@ public final class RailTools {
         float middleHeight = straightPos.z() + hDiff * (straightLength / totalLength);
 
         return new Vector3f(middlePoint, middleHeight);
-    }
-
-    /** invalidates the signal connections of all signals remotely connected to track */
-    public static void invalidateSignals(TrackPiece track) {
-        // two different directions should have two different lists
-        invalidateSignals(track, track.getStartNode(), new ArrayList<>(0));
-        invalidateSignals(track, track.getEndNode(), new ArrayList<>(0));
-    }
-
-    /** invalidates the signal connections of all signals in direction of node */
-    private static void invalidateSignals(TrackPiece track, RailNode node, Collection<RailNode> seen) {
-        // handle loops without signals
-        if (node.getNetworkNode().isNetworkCritical()) {
-            if (seen.contains(node)) return;
-            seen.add(node);
-        }
-
-        if (node.hasSignal()) {
-            return;
-        }
-
-        // recursively search for signals
-        List<NetworkNode.Direction> next = node.getNetworkNode().getNext(track);
-        for (NetworkNode.Direction entry : next) {
-            TrackPiece nextTrack = entry.trackPiece;
-            RailNode nextNode = nextTrack.getNot(node);
-
-            invalidateSignals(nextTrack, nextNode, seen);
-        }
     }
 }

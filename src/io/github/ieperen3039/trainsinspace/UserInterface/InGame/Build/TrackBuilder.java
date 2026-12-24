@@ -348,8 +348,6 @@ public class TrackBuilder implements MouseTool {
         NetworkNode.addConnection(lastTrack);
         game.state().addEntity(lastTrack);
 
-        RailTools.invalidateSignals(tracks.get(0));
-
         return lastTrack;
     }
 

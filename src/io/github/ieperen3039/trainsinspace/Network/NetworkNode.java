@@ -9,6 +9,7 @@ import org.joml.Vector3f;
 import java.io.Serializable;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 public class NetworkNode implements Serializable {
     private final List<Direction> aDirection = new ArrayList<>(1);
@@ -61,12 +62,12 @@ public class NetworkNode implements Serializable {
         assert networkNode.isNetworkCritical();
 
         for (Direction dir : aDirection) {
-            if (dir.network.equals(networkNode)) {
+            if (networkNode.equals(dir.network)) {
                 return dir;
             }
         }
         for (Direction dir : bDirection) {
-            if (dir.network.equals(networkNode)) {
+            if (networkNode.equals(dir.network)) {
                 return dir;
             }
         }
@@ -140,51 +141,65 @@ public class NetworkNode implements Serializable {
     }
 
     /**
-     * set the network node indicator in the direction of (this to source) to the newNetworkNode.
-     * @param source           the node in whose direction the new networknode is set.
-     * @param newNetworkNode   the first network node in direction of source.
-     * @param distanceToSource distance between source and newNetworkNode
-     * @param newIsInDirection whether this node is reachable through newNetworkNode.aDirection
+     * recalculates the network references of all tracks that run through, start or end in this node. Must be called on
+     * the affected nodes after all connections have been changed.
      */
-    public void updateNetworkTo(
-            NetworkNode source, NetworkNode newNetworkNode, float distanceToSource, boolean newIsInDirection
-    ) {
-        assert newNetworkNode == null || newNetworkNode.isNetworkCritical() : newNetworkNode + " | " + source;
-
-        List<Direction> list = aDirection;
-        List<Direction> otherList = bDirection;
-        int i = getIndexOf(list, source);
-        if (i == -1) {
-            list = bDirection;
-            otherList = aDirection;
-            i = getIndexOf(list, source);
+    private void updateNetwork() {
+        if (isNetworkCritical()) {
+            for (Direction first : getAllEntries()) {
+                // both ways, as the other end refers to the network node on the far side
+                Direction last = referToThis(first);
+                last.adjacent.referToThis(last.adjacent.getEntryOf(last.trackPiece));
+            }
+            return;
         }
 
-        assert i != -1 : "source node " + source + " is not connected to this " + this;
-
-        Direction entry = list.get(i);
-        // we propagate backwards, hence distance increases
-        float newDistance = distanceToSource + entry.trackPiece.getLength();
-        assert !Float.isNaN(newDistance) : distanceToSource + " + " + entry.trackPiece;
-
-        // if this is already set correctly, then everything down the line is set correctly as well
-        if (newNetworkNode == null) {
-            if (entry.network == null) return;
-
-        } else {
-            if (newNetworkNode.equals(entry.network) && newDistance == entry.distanceToNetworkNode) return;
+        // search a network node along the track
+        Direction first = aDirection.get(0);
+        Direction entry = first;
+        while (entry.adjacent != this) {
+            if (entry.adjacent.isNetworkCritical()) {
+                entry.adjacent.updateNetwork();
+                return;
+            }
+            entry = continuationOf(entry);
         }
 
-        entry.network = newNetworkNode;
-        entry.distanceToNetworkNode = newDistance;
-        entry.networkIsInDirection = newIsInDirection;
+        // this is a loop without network nodes
+        Logger.DEBUG.print("Loop detected");
+        entry = first;
+        do {
+            entry.clearNetwork();
+            entry.adjacent.getEntryOf(entry.trackPiece).clearNetwork();
+            entry = continuationOf(entry);
+        } while (entry != first);
+    }
 
-        // unless this is a network node itself, propagate the change
-        if (!this.isNetworkCritical() && !this.isEnd()) {
-            assert otherList.size() == 1;
-            NetworkNode next = otherList.get(0).adjacent;
-            next.updateNetworkTo(this, newNetworkNode, newDistance, newIsInDirection);
+    /**
+     * refers all nodes on the track, starting with the given direction of this node up to the next network node, back to
+     * this network node.
+     * @return the last direction of the track, which leads to the next network node
+     */
+    private Direction referToThis(Direction first) {
+        boolean isInDirection = bDirection.contains(first);
+        double distance = 0;
+        Direction entry = first;
+
+        while (true) {
+            distance += entry.trackPiece.getLength();
+            Direction back = entry.adjacent.getEntryOf(entry.trackPiece);
+            back.network = this;
+            back.distanceToNetworkNode = (float) distance;
+            back.networkIsInDirection = isInDirection;
+
+            if (entry.adjacent.isNetworkCritical()) return entry;
+            entry = continuationOf(entry);
         }
+    }
+
+    /** @return the direction that follows the given direction, which must lead to a straight node */
+    private static Direction continuationOf(Direction entry) {
+        return entry.adjacent.getNext(entry.trackPiece).get(0);
     }
 
     public List<Direction> getEntriesA() {
@@ -229,34 +244,6 @@ public class NetworkNode implements Serializable {
         }
 
         return removed.trackPiece;
-    }
-
-    private void postRemoveCheck(boolean wasCritical, List<Direction> thisToOther) {
-        if (isEnd() && !this.isNetworkCritical()) {
-            for (Direction entry : thisToOther) {
-                entry.adjacent.updateNetworkTo(this, null, 0, false);
-            }
-
-        } else if (wasCritical && !this.isNetworkCritical()) {
-            assert isStraight() : this; // !isEnd() && !isSwitch() assuming (!isNetworkCritical() => !isSwitch())
-            // doesnt matter which is which
-            assert aDirection.size() == 1 : aDirection;
-            assert bDirection.size() == 1 : bDirection;
-
-            Direction oneDirection = aDirection.get(0);
-            Direction twoDirection = bDirection.get(0);
-
-            oneDirection.adjacent.updateNetworkTo(this, twoDirection.network, twoDirection.distanceToNetworkNode, twoDirection.networkIsInDirection);
-            twoDirection.adjacent.updateNetworkTo(this, oneDirection.network, oneDirection.distanceToNetworkNode, oneDirection.networkIsInDirection);
-
-        } else if (this.isNetworkCritical()) {
-            for (Direction entry : aDirection) {
-                entry.adjacent.updateNetworkTo(this, this, 0, false);
-            }
-            for (Direction entry : bDirection) {
-                entry.adjacent.updateNetworkTo(this, this, 0, true);
-            }
-        }
     }
 
     @Override
@@ -320,39 +307,11 @@ public class NetworkNode implements Serializable {
         twoToOne.add(new Direction(oneNode, track, null, 0, false));
 
         // these must occur after adding
-        updateNetwork(oneNode, twoNode);
-        updateNetwork(twoNode, oneNode);
+        oneNode.updateNetwork();
+        twoNode.updateNetwork();
 
         assert check(oneNode);
         assert check(twoNode);
-    }
-
-    private static void updateNetwork(NetworkNode thisNode, NetworkNode targetNode) {
-        if (thisNode.isNetworkCritical()) {
-            // one of these is targetNode
-            for (Direction entry : thisNode.aDirection) {
-                entry.adjacent.updateNetworkTo(thisNode, thisNode, 0, false);
-            }
-            for (Direction entry : thisNode.bDirection) {
-                entry.adjacent.updateNetworkTo(thisNode, thisNode, 0, true);
-            }
-
-        } else if (thisNode.isStraight()) {
-            List<Direction> otherDirections = thisNode.getNext(targetNode);
-            assert otherDirections.size() == 1;
-            Direction entryOfOther = otherDirections.get(0);
-
-            NetworkNode network = entryOfOther.network;
-            if (network == null || !network.isNetworkCritical()) {
-                // edge case of a loop
-                Logger.DEBUG.print("Loop detected");
-                targetNode.updateNetworkTo(thisNode, null, 0, false);
-                entryOfOther.adjacent.updateNetworkTo(thisNode, null, 0, false);
-
-            } else {
-                targetNode.updateNetworkTo(thisNode, network, entryOfOther.distanceToNetworkNode, entryOfOther.networkIsInDirection);
-            }
-        }
     }
 
     /**
@@ -365,25 +324,34 @@ public class NetworkNode implements Serializable {
     public static TrackPiece removeConnection(NetworkNode aNode, NetworkNode bNode) {
         assert aNode.getEntryOf(bNode) != null && bNode.getEntryOf(aNode) != null;
 
-        boolean aWasCritical = aNode.isNetworkCritical();
-        boolean bWasCritical = bNode.isNetworkCritical();
-        List<Direction> aToOther = aNode.getNext(bNode);
-        List<Direction> bToOther = bNode.getNext(aNode);
+        TrackPiece piece = aNode.getEntryOf(bNode).trackPiece;
+        removeConnection(piece);
+        return piece;
+    }
 
-        TrackPiece oldPiece = aNode.removeNode(bNode);
-        TrackPiece sameOldPiece = bNode.removeNode(aNode);
+    /**
+     * removes the connection made by the given track. This differs from {@link #removeConnection(NetworkNode,
+     * NetworkNode)} when the nodes are connected by multiple tracks.
+     * @param track a connected track
+     */
+    public static void removeConnection(TrackPiece track) {
+        NetworkNode aNode = track.getStartNode().getNetworkNode();
+        NetworkNode bNode = track.getEndNode().getNetworkNode();
 
-        aNode.postRemoveCheck(aWasCritical, aToOther);
-        bNode.postRemoveCheck(bWasCritical, bToOther);
+        boolean aRemoved = aNode.removeTrack(track);
+        boolean bRemoved = bNode.removeTrack(track);
+        assert aRemoved && bRemoved : "Invalid track between " + aNode + " and " + bNode;
+
+        aNode.updateNetwork();
+        bNode.updateNetwork();
 
         assert check(aNode);
         assert check(bNode);
+    }
 
-        assert oldPiece == sameOldPiece :
-                "Nodes were mutually connected with a different track piece (" + oldPiece + " and " + sameOldPiece + ")";
-        assert oldPiece != null : "Invalid tracks between " + aNode + " and " + bNode;
-
-        return oldPiece;
+    private boolean removeTrack(TrackPiece track) {
+        Predicate<Direction> isTrack = d -> d.trackPiece.equals(track);
+        return aDirection.removeIf(isTrack) || bDirection.removeIf(isTrack);
     }
 
     // checks some assumptions about the given node, and eitehr throws or returns true
@@ -434,64 +402,54 @@ public class NetworkNode implements Serializable {
     public static void insertNode(
             NetworkNode oneNode, NetworkNode twoNode, NetworkNode newNode, TrackPiece oneTrack, TrackPiece twoTrack
     ) {
+        insertNode(oneNode.getEntryOf(twoNode).trackPiece, oneNode, twoNode, newNode, oneTrack, twoTrack);
+    }
+
+    /**
+     * Replaces the given track with a connection via newNode. Same as {@link #insertNode(NetworkNode, NetworkNode,
+     * NetworkNode, TrackPiece, TrackPiece)}, but also correct when the nodes are connected by multiple tracks.
+     * @param oldTrack the track to replace
+     * @param newNode  a new, unconnected node
+     * @param oneTrack the new track between the start of oldTrack and newNode
+     * @param twoTrack the new track between newNode and the end of oldTrack
+     */
+    public static void insertNode(TrackPiece oldTrack, NetworkNode newNode, TrackPiece oneTrack, TrackPiece twoTrack) {
+        NetworkNode oneNode = oldTrack.getStartNode().getNetworkNode();
+        NetworkNode twoNode = oldTrack.getEndNode().getNetworkNode();
+        insertNode(oldTrack, oneNode, twoNode, newNode, oneTrack, twoTrack);
+    }
+
+    private static void insertNode(
+            TrackPiece oldTrack, NetworkNode oneNode, NetworkNode twoNode, NetworkNode newNode,
+            TrackPiece oneTrack, TrackPiece twoTrack
+    ) {
         assert newNode.aDirection.isEmpty() && newNode.bDirection.isEmpty() : "newNode should be empty | " + newNode;
 
         assert check(oneNode);
         assert check(twoNode);
 
-        replaceEntry(oneNode, twoNode, newNode, oneTrack);
-        replaceEntry(twoNode, oneNode, newNode, twoTrack);
+        replaceEntry(oneNode, oldTrack, newNode, oneTrack);
+        replaceEntry(twoNode, oldTrack, newNode, twoTrack);
+        newNode.updateNetwork();
 
         assert check(oneNode);
         assert check(twoNode);
         assert check(newNode);
     }
 
-    public static void replaceEntry(
-            NetworkNode oneNode, NetworkNode twoNode, NetworkNode newNode, TrackPiece track
-    ) {
-        int twoIndex;
+    /** replaces oldTrack of oneNode with a connection to newNode, without updating the network references */
+    private static void replaceEntry(NetworkNode oneNode, TrackPiece oldTrack, NetworkNode newNode, TrackPiece track) {
         List<Direction> oneList = oneNode.aDirection;
-        List<Direction> otherList = oneNode.bDirection;
-
-        twoIndex = getIndexOf(oneList, twoNode);
-        if (twoIndex == -1) {
+        int oldIndex = getIndexOf(oneList, oldTrack, d -> d.trackPiece);
+        if (oldIndex == -1) {
             oneList = oneNode.bDirection;
-            otherList = oneNode.aDirection;
-            twoIndex = getIndexOf(oneList, twoNode);
+            oldIndex = getIndexOf(oneList, oldTrack, d -> d.trackPiece);
 
-            assert twoIndex != -1 : "nodes are not connected";
+            assert oldIndex != -1 : "nodes are not connected";
         }
 
-        Direction entryOneToTwo = oneList.get(twoIndex);
-        oneList.set(twoIndex, new Direction(
-                newNode, track, entryOneToTwo.network,
-                entryOneToTwo.distanceToNetworkNode, entryOneToTwo.networkIsInDirection
-        ));
-
-        NetworkNode networkNode;
-        float distanceToNetworkOfNewToOne;
-        boolean isInDirection;
-
-        if (oneNode.isNetworkCritical()) {
-            networkNode = oneNode;
-            distanceToNetworkOfNewToOne = track.getLength();
-            isInDirection = (oneList == oneNode.bDirection);
-
-        } else if (oneNode.isEnd()) {
-            networkNode = null;
-            distanceToNetworkOfNewToOne = 0;
-            isInDirection = false;
-
-        } else {
-            assert oneNode.isStraight() : oneNode;  // !isEnd() && !isSwitch() assuming (!isNetworkCritical() => !isSwitch())
-            Direction direction = otherList.get(0);
-            networkNode = direction.network;
-            distanceToNetworkOfNewToOne = direction.distanceToNetworkNode + track.getLength();
-            isInDirection = direction.networkIsInDirection;
-        }
-
-        Direction newEntry = new Direction(oneNode, track, networkNode, distanceToNetworkOfNewToOne, isInDirection);
+        oneList.set(oldIndex, new Direction(newNode, track, null, 0, false));
+        Direction newEntry = new Direction(oneNode, track, null, 0, false);
 
         RailNode node = track.getStartNode();
         boolean trackStartsWithNew = node.getNetworkNode().equals(newNode);
@@ -622,6 +580,12 @@ public class NetworkNode implements Serializable {
             this.network = network;
             this.distanceToNetworkNode = distanceToNetworkNode;
             this.networkIsInDirection = networkIsInDirection;
+        }
+
+        private void clearNetwork() {
+            network = null;
+            distanceToNetworkNode = 0;
+            networkIsInDirection = false;
         }
 
         @Override
