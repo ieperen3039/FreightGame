@@ -15,7 +15,7 @@ import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildRail;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Inspector.EntityPage;
-import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews.TrainOverview;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overlay.TrainListPage;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
 import org.joml.Vector2ic;
 import org.lwjgl.glfw.GLFW;
@@ -91,12 +91,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
         return new DockPanel(SContainer.column(
                 new BuildRail(game, this),
                 SFiller.vertical(),
-                new SButton("Overview", RAIL_BUTTON_PROPERTIES, () -> showOverlay(new UIPage("Trains") {
-                    @Override
-                    protected SComponent createContent() {
-                        return new TrainOverview(game);
-                    }
-                }))
+                new SButton("Overview", RAIL_BUTTON_PROPERTIES, () -> showOverlay(new TrainListPage(game)))
         )).setGrowthPolicy(false, true);
     }
 

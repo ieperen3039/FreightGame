@@ -9,8 +9,8 @@ import io.github.ieperen3039.trainsinspace.Entities.Industry;
 import io.github.ieperen3039.trainsinspace.Entities.StationImpl;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.Mods.CargoType;
-import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.TrainConstructionMenu;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.LiveList;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overlay.TrainBuilderPage;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 
 import java.util.Map;
@@ -43,7 +43,7 @@ public class StationPage extends EntityPage {
                 header("Trains"),
                 trainList,
                 SFiller.vertical(),
-                new SButton("Build train", BUTTON, () -> game.gui().addFrame(new TrainConstructionMenu(game, station)))
+                new SButton("Build train", BUTTON, () -> game.ui().showOverlay(new TrainBuilderPage(game, station)))
         );
     }
 
