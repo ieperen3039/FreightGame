@@ -48,6 +48,7 @@ import io.github.ieperen3039.trainsinspace.UserInterface.TrainGameLookAndFeel;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
+import java.awt.GraphicsEnvironment;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -90,6 +91,7 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
     private List<Mod> activeMods = Collections.emptyList();
     private List<Mod> permanentMods;
     private boolean renderCollisionBoxes = false;
+    private volatile boolean hasCrashed = false;
 
     public TrainGame() throws IOException {
         Logger.INFO.print("Starting up the game engine...");
@@ -121,8 +123,18 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
         gameMap = new HeightMap();
 
         gameCamera = new TycoonCamera(new Vector3f(), 100, 100);
-        renderer = new RenderLoop(settings.TARGET_FPS);
-        gameState = new GameLoop(settings.TARGET_TPS, clickShaderTarget);
+        renderer = new RenderLoop(settings.TARGET_FPS) {
+            @Override
+            protected void exceptionHandler(Exception ex) {
+                onLoopCrash(ex);
+            }
+        };
+        gameState = new GameLoop(settings.TARGET_TPS, clickShaderTarget) {
+            @Override
+            protected void exceptionHandler(Exception ex) {
+                onLoopCrash(ex);
+            }
+        };
         gameLights = new SingleShadowMapLights();
         gameParticles = new GameParticles();
         inputHandler = new MouseToolCallbacks();
@@ -208,6 +220,23 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
         Logger.printOnline(() -> String.format("%4d resources active", Asset.getNrOfActiveResources()));
 
         Logger.INFO.print("Finished initialisation\n");
+    }
+
+    /** called when either the render loop or the game loop has stopped because of the given exception */
+    private void onLoopCrash(Exception ex) {
+        hasCrashed = true;
+
+        if (GraphicsEnvironment.isHeadless()) {
+            Logger.ERROR.print(ex);
+            renderer.initiateStop();
+        } else {
+            Toolbox.display(ex);
+        }
+    }
+
+    /** @return true if the render loop or the game loop has stopped because of an error */
+    public boolean hasCrashed() {
+        return hasCrashed;
     }
 
     private void drawDebug(SGL gl, TickTime tickTime) {
