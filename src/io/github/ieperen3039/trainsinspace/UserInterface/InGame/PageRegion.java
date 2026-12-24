@@ -20,7 +20,7 @@ import java.util.Deque;
  * when there is no page. Pages may be changed from any thread.
  */
 class PageRegion extends SComponentArea {
-    private static final int MAX_TITLE_CHARACTERS = 24;
+    private static final int MAX_TITLE_CHARACTERS = 18;
     private static final SComponentProperties TITLE_PROPERTIES = new SComponentProperties(
             0, 30, true, false, NGFont.TextType.TITLE, SFrameLookAndFeel.Alignment.LEFT_MIDDLE
     );

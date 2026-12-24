@@ -55,6 +55,11 @@ public class StationPage extends EntityPage {
     }
 
     @Override
+    public String getSummary() {
+        return station.getNumberOfPlatforms() + " platforms, " + station.getTrains().size() + " trains";
+    }
+
+    @Override
     public void update() {
         double now = game.timer().getTime();
         cargo = station.getAvailableCargo();

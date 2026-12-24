@@ -54,7 +54,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
     private static final String DEFAULT_HINT = "Click on a train, station or signal to inspect it";
 
     private final Game game;
-    private final PageRegion inspector = new PageRegion(INSPECTOR_WIDTH, INSPECTOR_HEIGHT, false);
+    private final InspectorRegion inspector = new InspectorRegion(INSPECTOR_WIDTH, INSPECTOR_HEIGHT);
     private final PageRegion overlay = new PageRegion(OVERLAY_WIDTH, OVERLAY_HEIGHT, true);
     private final SComponentArea toolOptions = new SComponentArea(OVERLAY_WIDTH, TOOL_OPTIONS_HEIGHT);
 
@@ -72,7 +72,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
                 SContainer.row(
                         getRail(game),
                         SContainer.column(overlay, toolOptions),
-                        inspector
+                        SContainer.column(inspector.getPinArea(), inspector)
                 )
         ));
     }
