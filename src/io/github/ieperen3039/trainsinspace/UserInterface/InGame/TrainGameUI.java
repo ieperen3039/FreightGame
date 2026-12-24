@@ -79,7 +79,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
 
     private SContainer getTopBar(Game game, MenuFunctions dispatch) {
         return new DockPanel(SContainer.row(
-                new SActiveTextComponent(() -> "$" + game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES),
+                new MoneyCounter(() -> game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES),
                 SFiller.horizontal(),
                 new SButton("Menu", BUTTON_PROPERTIES_STATIC,
                         () -> game.gui().addFrameCenter(getOptionsMenu(game, dispatch), game.window())
