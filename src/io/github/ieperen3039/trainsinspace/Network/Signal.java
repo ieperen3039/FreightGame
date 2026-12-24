@@ -104,6 +104,10 @@ public class Signal implements Serializable {
 
             assert !bestPath.path.isEmpty()
                     : nodes; // usually caused by (targets.apply(depth) == targets.apply(depth + 1))
+
+            // multiple targets on a loop without signals: prevent infinite loops
+            if (!Collections.disjoint(pathViaNodes.path, bestPath.path)) break;
+
             pathViaNodes.append(bestPath);
 
             TrackPiece last = bestPath.path.getLast();
@@ -178,6 +182,8 @@ public class Signal implements Serializable {
             signalToNetworkLength = direction.distanceToNetworkNode;
             inDirection = direction.networkIsInDirection;
         }
+
+        if (startNode == null) return POSITIVE_INFINITY; // loop without switches
 
         NetworkPathFinder pathFinder = new NetworkPathFinder(startNode, inDirection, target);
         NetworkPathFinder.Path pathNetworkToTarget = pathFinder.call();
@@ -317,8 +323,10 @@ public class Signal implements Serializable {
     }
 
     private Deque<TrackPiece> reserve(TrackPath pathToBest) {
+        // check all pieces first: they can occupy each other when the path uses multiple branches of one switch
+        assert pathToBest.path.stream().noneMatch(TrackPiece::isOccupied);
+
         for (TrackPiece piece : pathToBest.path) {
-            assert !piece.isOccupied();
             piece.setOccupied(true);
         }
 
