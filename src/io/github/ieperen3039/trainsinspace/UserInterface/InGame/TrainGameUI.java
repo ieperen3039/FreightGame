@@ -139,7 +139,20 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
     }
 
     private SFrame getOptionsMenu(Game game, MenuFunctions dispatch) {
-        return new SFrame("Options", SContainer.column(
+        SContainer options = SContainer.column(
+                new SButton("Save Game", BUTTON_PROPERTIES_STRETCH, () -> dispatch.saveGame(TrainGame.SAVE_FILE)),
+                new SButton("Exit", BUTTON_PROPERTIES_STRETCH, dispatch::stopGame)
+        );
+        if (Logger.getLoggingLevel() == Logger.DEBUG) {
+            options.add(new SFiller(0, 20).setGrowthPolicy(false, false));
+            options.add(getDebugOptions(game, dispatch));
+        }
+        return new SFrame("Options", options);
+    }
+
+    /** tools for development, only available when running with -debug */
+    private static SContainer getDebugOptions(Game game, MenuFunctions dispatch) {
+        return SContainer.column(
                 new SToggleButton(
                         "Show CollisionBox", BUTTON_PROPERTIES_STRETCH, dispatch::setRenderCollisionBoxes
                 ),
@@ -182,16 +195,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
                 ),
                 new SButton(
                         "Dump Assets", BUTTON_PROPERTIES_STRETCH, () -> Asset.forEachActive(Logger.DEBUG::print)
-                ),
-                new SButton(
-                        "Save Game", BUTTON_PROPERTIES_STRETCH, () -> dispatch.saveGame(TrainGame.SAVE_FILE)
-                ),
-                new SButton("Exit", BUTTON_PROPERTIES_STRETCH, () -> {
-//                    modLoader.saveGame(TrainGame.SAVE_FILE);
-                    dispatch.stopGame();
-                })
-        ));
+                )
+        );
     }
-
 }
-
