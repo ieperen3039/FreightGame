@@ -7,7 +7,6 @@ import io.github.ieperen3039.ngn.UserInterface.Components.SFiller;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.Mods.CargoType;
-import io.github.ieperen3039.trainsinspace.Network.Schedule;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.LiveList;
 
 import java.util.Map;
@@ -40,7 +39,7 @@ public class TrainPage extends EntityPage {
                 cargoList,
                 SFiller.vertical(),
                 new SButton("Schedule", BUTTON,
-                        () -> game.gui().addFrame(new Schedule.ScheduleUI(game, train.getSchedule()))
+                        () -> game.ui().pushInspector(new SchedulePage(game, train))
                 )
         );
     }
