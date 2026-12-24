@@ -135,13 +135,17 @@ public class RailNode implements Serializable {
         return networkNode.isEnd() ? eolSignal : signal.getSignal();
     }
 
+    /** places a signal on this node, or returns the signal that is already placed here */
     public Signal addSignal(Game game, boolean inNodeDirection) {
+        if (signal != null) return signal.getSignal();
+
         this.signal = new SignalEntity(game, this, inNodeDirection, true);
         game.state().addEntity(signal);
         return signal.getSignal();
     }
 
     public void removeSignal(Game game) {
+        if (signal == null) return;
         signal.despawn(game.timer().getTime());
         signal = null;
     }

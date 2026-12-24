@@ -47,7 +47,6 @@ public class SignalEntity extends GameEntity {
     private final Signal signal;
     protected transient Game game;
 
-    private double despawnTime = Double.POSITIVE_INFINITY;
     private final Coloring coloring = new Coloring(Color4f.WHITE);
 
     /**
@@ -115,7 +114,7 @@ public class SignalEntity extends GameEntity {
 
     @Override
     public boolean isDespawnedAt(double gameTime) {
-        return gameTime > despawnTime || signal.hostNode.isUnconnected();
+        return super.isDespawnedAt(gameTime) || signal.hostNode.isUnconnected();
     }
 
     @Override
