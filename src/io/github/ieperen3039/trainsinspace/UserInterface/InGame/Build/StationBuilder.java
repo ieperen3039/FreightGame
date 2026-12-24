@@ -14,9 +14,9 @@ import io.github.ieperen3039.ngn.Tools.Vectors;
 import io.github.ieperen3039.ngn.UserInterface.Components.*;
 import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.GridLayoutManager;
 import io.github.ieperen3039.trainsinspace.Core.Game;
-import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Entities.Shapes;
 import io.github.ieperen3039.trainsinspace.Entities.StationGhost;
+import io.github.ieperen3039.trainsinspace.Entities.StationImpl;
 import io.github.ieperen3039.trainsinspace.GameMap.GameMap;
 import io.github.ieperen3039.trainsinspace.InputHandling.InputMapping;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseTargetEntity;
@@ -177,9 +177,9 @@ public class StationBuilder implements MouseTool {
         if (!isPositioned) return HandleResult.CONTINUE;
         double gameTime = game.timer().getTime();
 
-        GameEntity newStation = station.solidify(game, trackType, gameTime);
+        StationImpl newStation = station.solidify(game, trackType, gameTime);
         game.state().addEntity(newStation);
-        game.playerStatus().stations.add(station);
+        game.playerStatus().stations.add(newStation);
 
         station.despawn(gameTime);
         game.inputHandling().setMouseTool(null);
