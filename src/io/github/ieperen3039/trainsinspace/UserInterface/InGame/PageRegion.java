@@ -12,7 +12,6 @@ import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.joml.Vector2ic;
 
 import java.util.ArrayDeque;
-import java.util.ConcurrentModificationException;
 import java.util.Deque;
 
 /**
@@ -108,13 +107,7 @@ class PageRegion extends SComponentArea {
             }
         }
 
-        if (page != null) {
-            try {
-                page.update();
-            } catch (ConcurrentModificationException ex) {
-                // the game thread was changing what we are reading. Keep the current values, and try again next frame
-            }
-        }
+        if (page != null) page.update();
 
         super.draw(design, screenPosition);
     }

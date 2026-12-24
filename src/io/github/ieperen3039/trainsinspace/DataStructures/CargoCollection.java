@@ -7,7 +7,7 @@ import java.io.Serializable;
 import java.util.*;
 
 /**
- * A collection of Freight entities.
+ * A collection of Freight entities. It is thread-safe, as the ui reads it while the game is running.
  * @author Geert van Ieperen created on 21-1-2019.
  */
 public class CargoCollection extends AbstractCollection<Cargo> implements Serializable {
@@ -17,13 +17,14 @@ public class CargoCollection extends AbstractCollection<Cargo> implements Serial
         this.storage = new ArrayList<>();
     }
 
+    /** @return a read-only iterator over a snapshot of this collection */
     @Override
-    public Iterator<Cargo> iterator() {
-        return storage.iterator();
+    public synchronized Iterator<Cargo> iterator() {
+        return List.copyOf(storage).iterator();
     }
 
     @Override
-    public int size() {
+    public synchronized int size() {
         int sum = 0;
         for (Cargo cargo : storage) {
             int quantity = cargo.quantity();
@@ -35,13 +36,13 @@ public class CargoCollection extends AbstractCollection<Cargo> implements Serial
     /**
      * @return a mapping of type to the amount of units available
      */
-    public Map<CargoType, Integer> asMap() {
+    public synchronized Map<CargoType, Integer> asMap() {
         Map<CargoType, Integer> contents = new HashMap<>();
         this.addToMap(contents);
         return contents;
     }
 
-    public int getAmountOf(CargoType type) {
+    public synchronized int getAmountOf(CargoType type) {
         for (Cargo cargo : storage) {
             if (cargo.getType().equals(type)) {
                 return cargo.quantity();
@@ -56,13 +57,13 @@ public class CargoCollection extends AbstractCollection<Cargo> implements Serial
      * necessary.
      * @param contents the contents of this collection are added to this map
      */
-    public void addToMap(Map<CargoType, Integer> contents) {
+    public synchronized void addToMap(Map<CargoType, Integer> contents) {
         for (Cargo cargo : storage) {
             contents.merge(cargo.getType(), cargo.quantity(), Integer::sum);
         }
     }
 
-    public boolean add(Cargo newGood) {
+    public synchronized boolean add(Cargo newGood) {
         assert newGood.quantity() > 0 : newGood;
         return storage.add(newGood);
     }
@@ -74,14 +75,14 @@ public class CargoCollection extends AbstractCollection<Cargo> implements Serial
      * @return a collection of the required goods, with a summed quantity either equal to amount, or all goods of the
      * desired type available in the storage.
      */
-    public Collection<Cargo> take(CargoType type, int amount) {
+    public synchronized Collection<Cargo> take(CargoType type, int amount) {
         return remove(type, amount, storage);
     }
 
     /**
      * @param type    the type of cargo to remove
      * @param amount  the total amount to remove
-     * @param storage where to take the cargo from
+     * @param storage where to take the cargo from. The caller must guard this against concurrent access
      * @return a collection of cargo elements of the given type whose quantities together adds up to amount
      * @throws IllegalArgumentException if amount > size() : when this happens, the state of storage is unchanged
      */
@@ -122,7 +123,7 @@ public class CargoCollection extends AbstractCollection<Cargo> implements Serial
     }
 
     @Override
-    public String toString() {
+    public synchronized String toString() {
         Map<String, Integer> contents = new HashMap<>();
         for (Cargo cargo : storage) {
             String typeName = cargo.getType().name();

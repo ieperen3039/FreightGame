@@ -98,7 +98,8 @@ public class Schedule extends AbstractCollection<ScheduleElement> implements Ser
 
             @Override
             public boolean hasNext() {
-                return i < size;
+                // the ui may have read firstNode just before the first node was added
+                return node != null && i < size;
             }
 
             @Override
