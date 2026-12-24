@@ -23,6 +23,8 @@ public class EntityRemover extends EntityActionTool {
         double gameTime = game.timer().getTime();
 
         if (entity instanceof TrackPiece trackPiece) {
+            // the tracks of a station are part of that station
+            if (trackPiece.isStatic()) return;
             RailTools.removeTrackPiece(trackPiece, gameTime);
 
         } else if (entity instanceof SignalEntity sigEty) {
