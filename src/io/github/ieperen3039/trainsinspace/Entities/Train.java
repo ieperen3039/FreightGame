@@ -89,6 +89,9 @@ public class Train extends GameEntity {
             return;
         }
 
+        // a removed last node only refers to itself, so we would never leave it
+        if (schedule.isEmpty()) currentScheduleNode = null;
+
         if (currentScheduleNode == null && !schedule.isEmpty()) {
             currentScheduleNode = schedule.getFirstNode();
 
