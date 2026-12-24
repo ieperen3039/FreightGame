@@ -30,7 +30,11 @@ public abstract class Storage extends GameEntity {
     protected int loadThis(Train train, CargoType cargoType, int remainder) {
         try {
             CargoCollection contents = getContents();
-            Collection<Cargo> cargos = contents.take(cargoType, Math.min(contents.size(), remainder));
+            int available = contents.asMap().getOrDefault(cargoType, 0);
+            int amount = Math.min(available, remainder);
+            if (amount <= 0) return remainder;
+
+            Collection<Cargo> cargos = contents.take(cargoType, amount);
 
             for (Cargo cargo : cargos) {
                 remainder -= cargo.quantity();

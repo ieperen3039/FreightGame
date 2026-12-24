@@ -256,12 +256,12 @@ public class StationImpl extends Storage implements Station {
     @Override
     public boolean load(Train train, CargoType cargoType, int amount, boolean oldFirst) {
         assert amount > 0;
-        float remainder = loadThis(train, cargoType, amount);
+        int remainder = loadThis(train, cargoType, amount);
 
         if (remainder == 0) return true;
 
         for (Industry industry : industries) {
-            remainder = industry.loadThis(train, cargoType, amount);
+            remainder = industry.loadThis(train, cargoType, remainder);
             if (remainder == 0) return true;
         }
 
