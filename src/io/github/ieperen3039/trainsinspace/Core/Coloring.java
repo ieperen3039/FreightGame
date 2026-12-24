@@ -2,6 +2,9 @@ package io.github.ieperen3039.trainsinspace.Core;
 
 import io.github.ieperen3039.ngn.DataStructures.Generic.Color4f;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -14,7 +17,7 @@ public class Coloring implements Serializable {
     private final List<Marking> markings = new ArrayList<>(4);
 
     public enum Priority {
-        MAXIMUM, MOUSE_HOVER, OCCUPIED_TRACK, MINIMUM
+        MAXIMUM, MOUSE_HOVER, SELECTED, OCCUPIED_TRACK, MINIMUM
     }
 
     public Coloring(Color4f baseColor) {
@@ -43,6 +46,13 @@ public class Coloring implements Serializable {
     public synchronized Color4f getColor() {
         markings.removeIf(c -> !c.isValid());
         return markings.get(0).color;
+    }
+
+    /** markings that originate from the ui have no meaning after loading a saved game */
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        markings.removeIf(m -> m.priority == Priority.MOUSE_HOVER || m.priority == Priority.SELECTED);
     }
 
     public static class Marking implements Serializable {

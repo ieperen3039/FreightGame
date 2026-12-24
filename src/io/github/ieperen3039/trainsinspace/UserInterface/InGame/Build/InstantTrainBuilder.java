@@ -7,7 +7,6 @@ import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.Entities.Wagon;
 import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.EntityActionTool;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
-import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
 
 import java.util.List;
 
@@ -41,7 +40,7 @@ public class InstantTrainBuilder extends EntityActionTool {
             wagon = new Wagon(wagonTypes.get(0));
         }
 
-        game.gui().addFrame(new TrainScreen(game, construction));
+        game.ui().inspect(construction);
     }
 
     public void onDeactivate() {

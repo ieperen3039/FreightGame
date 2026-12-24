@@ -1,13 +1,5 @@
 package io.github.ieperen3039.trainsinspace.Network;
 
-import io.github.ieperen3039.ngn.UserInterface.Components.*;
-import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.ListLayoutManager;
-import io.github.ieperen3039.trainsinspace.Core.Game;
-import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
-import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.EntityActionTool;
-import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
-import org.lwjgl.glfw.GLFW;
-
 import java.io.Serializable;
 import java.util.AbstractCollection;
 import java.util.Iterator;
@@ -156,6 +148,7 @@ public class Schedule extends AbstractCollection<ScheduleElement> implements Ser
         } else {
             node.next.prev = node.prev;
             node.prev.next = node.next;
+            if (node == firstNode) firstNode = node.next;
         }
 
         size--;
@@ -181,62 +174,6 @@ public class Schedule extends AbstractCollection<ScheduleElement> implements Ser
         @Override
         public String toString() {
             return "Node{" + element + '}';
-        }
-    }
-
-    public static class ScheduleUI extends SFrame {
-        private final Game game;
-        private final Schedule schedule;
-        private final SContainer body;
-        private Node selectedNode;
-
-        public ScheduleUI(Game game, Schedule schedule) {
-            super("Schedule");
-            this.game = game;
-            this.schedule = schedule;
-            body = SContainer.singleton(new SFiller());
-
-            setMainPanel(SContainer.column(
-                    body,
-                    SContainer.row(
-                            new SButton("Add Station", this::activateAddTool),
-                            new SButton("Remove", this::removeSelected)
-                    )
-            ));
-            updateBody();
-        }
-
-        private void updateBody() {
-            SPanel panel = new SPanel(new ListLayoutManager(false));
-            for (Node node : schedule.nodes()) {
-                SExtendedTextComponent text = new SExtendedTextComponent(node.element.toString(), MainMenu.TEXT_PROPERTIES);
-                text.setClickListener((button, xRel, yRel) -> {
-                    if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                        selectedNode = node;
-                    }
-                });
-
-                panel.add(text);
-            }
-            body.add(panel);
-        }
-
-        protected void removeSelected() {
-            if (schedule.isEmpty()) return;
-            schedule.removeNode(selectedNode == null ? schedule.firstNode.prev : selectedNode);
-            updateBody();
-        }
-
-        private void activateAddTool() {
-            EntityActionTool tool = new EntityActionTool(entity -> entity instanceof NetworkPosition, this::add);
-            game.inputHandling().setMouseTool(tool);
-        }
-
-        private void add(GameEntity entity) {
-            ScheduleElement newElement = new ScheduleElement((NetworkPosition) entity);
-
-            schedule.addAfter(selectedNode, newElement);
-            updateBody();
         }
     }
 

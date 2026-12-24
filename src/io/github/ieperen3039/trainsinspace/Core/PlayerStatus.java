@@ -5,16 +5,17 @@ import io.github.ieperen3039.trainsinspace.Entities.Station;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * @author Geert van Ieperen created on 30-8-2020.
  */
 public class PlayerStatus implements GameAspect, Serializable {
     public final Valuta money = Valuta.ofUnitValue(1000);
-    public final List<Train> trains = new ArrayList<>();
-    public final List<Station> stations = new ArrayList<>();
+    // these lists are read by the ui while the game is running
+    public final List<Train> trains = new CopyOnWriteArrayList<>();
+    public final List<Station> stations = new CopyOnWriteArrayList<>();
     private transient Game game;
 
     @Override

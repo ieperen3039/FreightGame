@@ -40,6 +40,7 @@ import io.github.ieperen3039.trainsinspace.Particles.ParticleShader;
 import io.github.ieperen3039.trainsinspace.Settings.Settings;
 import io.github.ieperen3039.trainsinspace.Tools.Directory;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackTypeBase;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.GameUI;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.TrainGameUI;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
@@ -81,6 +82,7 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
     private ClickShader clickShader;
     private PlayerStatus progress;
     private MainMenu mainMenu;
+    private volatile TrainGameUI gameUI = null;
 
     private TypeCollection typeCollection;
 
@@ -270,19 +272,22 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
     public void startGame() {
         mainMenu.dispose();
         mainMenu = null;
-        frameManager.setMainPanel(new TrainGameUI(this, this));
+        gameUI = new TrainGameUI(this, this);
+        frameManager.setMainPanel(gameUI);
 
         gameState.unPause();
     }
 
     @Override
     public void stopGame() {
+        inputHandler.setMouseTool(null);
         gameState.pause();
         gameState.clear();
         gameMap.cleanup();
         cleanMods();
 
         frameManager.clear();
+        gameUI = null;
 
         mainMenu = new MainMenu(this, this);
         frameManager.addFrameCenter(mainMenu, window);
@@ -521,6 +526,11 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
     }
 
     @Override
+    public GameUI ui() {
+        return gameUI;
+    }
+
+    @Override
     public SceneLights lights() {
         return gameLights;
     }
@@ -539,6 +549,7 @@ public class TrainGame implements Game, ModLoader, MenuFunctions {
         return Collections.unmodifiableList(allMods);
     }
 
+    @Override
     public void doAfterGameTick(Runnable action) {
         gameState.defer(action);
     }

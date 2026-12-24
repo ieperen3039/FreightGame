@@ -3,7 +3,6 @@ package io.github.ieperen3039.trainsinspace.Network;
 import io.github.ieperen3039.ngn.AssetHandling.Asset;
 import io.github.ieperen3039.ngn.AssetHandling.GeneratorAsset;
 import io.github.ieperen3039.ngn.DataStructures.Generic.Color4f;
-import io.github.ieperen3039.ngn.InputHandling.KeyControl;
 import io.github.ieperen3039.ngn.Rendering.Material;
 import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Rendering.MeshLoading.Mesh;
@@ -16,7 +15,6 @@ import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Entities.Shapes;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * @author Geert van Ieperen created on 26-5-2020.
@@ -111,16 +109,6 @@ public class SignalEntity extends GameEntity {
         return coloring.getColor();
     }
 
-    public void onMouseClick(int button, KeyControl keys) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            if (keys.isControlPressed()) {
-                signal.allowOppositeTraffic(!signal.allowOppositeTraffic);
-            } else {
-                signal.revert();
-            }
-        }
-    }
-
     public void setMarking(Coloring.Marking mark) {
         coloring.addMark(mark);
     }
@@ -137,5 +125,10 @@ public class SignalEntity extends GameEntity {
 
     public Signal getSignal() {
         return signal;
+    }
+
+    @Override
+    public String toString() {
+        return "Signal";
     }
 }

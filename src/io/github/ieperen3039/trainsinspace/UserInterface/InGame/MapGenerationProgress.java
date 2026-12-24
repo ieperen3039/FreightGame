@@ -11,7 +11,7 @@ public class MapGenerationProgress extends SFrame {
     private final Supplier<Float> progressSupplier;
 
     public MapGenerationProgress(Supplier<Float> progressSupplier) {
-        super("Generating map...", 500, 200, false);
+        super("Generating map...", 500, 200, false, 50);
         this.progressSupplier = progressSupplier;
         SNineWayPanel panel = new SNineWayPanel();
         panel.add(new SFiller(), SNineWayPanel.NORTHEAST);
