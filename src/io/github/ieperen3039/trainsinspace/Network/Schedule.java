@@ -142,6 +142,8 @@ public class Schedule extends AbstractCollection<ScheduleElement> implements Ser
      * @param node the node to remove.
      */
     public void removeNode(Node node) {
+        size--; // must be first, as the ui may start iterating while we are here
+
         if (node.next == node) {
             firstNode = null;
 
@@ -150,8 +152,6 @@ public class Schedule extends AbstractCollection<ScheduleElement> implements Ser
             node.prev.next = node.next;
             if (node == firstNode) firstNode = node.next;
         }
-
-        size--;
     }
 
     public static class Node implements Serializable {
