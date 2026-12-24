@@ -18,7 +18,6 @@ import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseTargetEn
 import io.github.ieperen3039.trainsinspace.Tools.GameTimeTimer;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4fc;
-import org.joml.Vector2ic;
 import org.joml.primitives.AABBfc;
 
 import java.io.IOException;
@@ -133,9 +132,8 @@ public class GameLoop extends GenericThreadLoop implements GameState, MouseSelec
 
     @Override
     public MouseTarget pick(int xSc, int ySc) {
-        Vector2ic position = clickShader.getMousePosition();
-        assert position.x() == xSc && position.y() == ySc;
-
+        // The click shader has read the pixel below the mouse when it drew the last frame. If the mouse moved since then,
+        // xSc and ySc differ from the position that we actually pick.
         int entityId = clickShader.getValue();
         GameEntity entity = getEntityById(entityId);
         if (entity == null) return null;
