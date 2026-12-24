@@ -170,13 +170,17 @@ public class StationBuilder implements MouseTool {
     @Override
     public HandleResult onRelease(int button, MouseTarget target, int xSc, int ySc) {
         if (!isPositioned) return HandleResult.CONTINUE;
-        double gameTime = game.timer().getTime();
+        TrackType type = trackType;
+        // the ghost is not changed anymore after this tool is deactivated
+        WorldActions.defer(game, () -> {
+            double gameTime = game.timer().getTime();
 
-        StationImpl newStation = station.solidify(game, trackType, gameTime);
-        game.state().addEntity(newStation);
-        game.playerStatus().stations.add(newStation);
+            StationImpl newStation = station.solidify(game, type, gameTime);
+            game.state().addEntity(newStation);
+            game.playerStatus().stations.add(newStation);
 
-        station.despawn(gameTime);
+            station.despawn(gameTime);
+        });
         game.inputHandling().setMouseTool(null);
         return HandleResult.DEACTIVATE;
     }

@@ -15,12 +15,14 @@ public class EntityRemover extends EntityActionTool {
     protected final Runnable deactivation;
 
     public EntityRemover(Game game, SToggleButton source) {
-        super(e -> true, e -> removeEntity(e, game));
+        super(e -> true, e -> WorldActions.defer(game, () -> removeEntity(e, game)));
         this.deactivation = () -> source.setActive(false);
     }
 
     private static void removeEntity(GameEntity entity, Game game) {
         double gameTime = game.timer().getTime();
+        // an earlier click may have removed or split it
+        if (entity.isDespawnedAt(gameTime)) return;
 
         if (entity instanceof TrackPiece trackPiece) {
             // the tracks of a station are part of that station

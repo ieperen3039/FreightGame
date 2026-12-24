@@ -89,7 +89,8 @@ Starting a game goes through `Scenario.apply(game)`: pick mods → `ModLoader.in
 
 | Thread | Owner | Runs |
 |---|---|---|
-| Main / render thread | `TrainGame.root()` → `RenderLoop.run()` (`TARGET_FPS`) | all GL calls, `draw(SGL)` of entities/map/particles, GUI drawing, GLFW event polling (input callbacks, tool `onPress`/`onHover`, camera input) |
+| Main / render thread | `TrainGame.root()` → `RenderLoop.run()` (`TARGET_FPS`) | all GL calls, `draw(SGL)` of entities/map/particles, GUI drawing, GLFW event polling |
+| Input thread | NGN `MouseToolCallbacks` | tool `onPress`/`onHover`, button listeners, camera input |
 | `Gameloop` thread | `GameLoop extends GenericThreadLoop` (`TARGET_TPS`) | `GameLoop.update`: `entity.update()` for all entities, `PlayerStatus.update()`, entity add/remove; also train movement, signals, cargo, industries |
 
 Both loops derive from NGN's `GenericThreadLoop`, which provides: fixed-rate ticking, `pause()`/`unPause()`/`isPaused()` (a `CountDownLatch`), `initiateStop()`, and `defer(Runnable)` (a queue drained after each tick on that loop's own thread).
@@ -101,6 +102,7 @@ Cross-thread mechanisms in this code base:
 - Save/load: `pause()` then spin on `isPaused()` before touching state.
 - Other locks: `Coloring` (synchronized), `HeightMap.generate/cleanup/writeExternal` (`synchronized(this)`), `GameParticles` (`synchronized(this)`), `RailMovement.update/setProperties/setPosition/executeReversal` (`synchronized`), `GameEntity.nextEntityId` (`AtomicInteger`), `Tools/AutoLock` (try-with-resources `ReentrantLock` wrapper; currently unused).
 - Everything else (network graph, `Signal` reservations, `Schedule`, stations, trains, build tools) has **no locking** and assumes a single owner thread. Treat the game thread as the owner of the world and mutate it from the UI thread only via `doAfterGameTick`/`GameState.addEntity`.
+- "Input thread" is NGN's `MouseToolCallbacks` executor, which calls the mouse tools and button listeners. The build tools (`UserInterface/InGame/Build`) only capture the click there (ray, position, options) and change the world in a deferred action (`WorldActions.defer`), which must check that the clicked entity still exists. `TrackBuilder` also builds its ghost tracks on the game loop.
 
 ## Relation to the NGN library
 

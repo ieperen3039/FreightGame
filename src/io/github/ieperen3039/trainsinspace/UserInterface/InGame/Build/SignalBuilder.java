@@ -22,7 +22,7 @@ import org.joml.primitives.Rayf;
 public class SignalBuilder implements MouseTool {
     private final Game game;
     protected final Runnable deactivation;
-    private SignalEntity ghostSignal;
+    private volatile SignalEntity ghostSignal;
     private volatile boolean isActive = false;
 
     public SignalBuilder(Game game, SToggleButton source) {
@@ -51,21 +51,26 @@ public class SignalBuilder implements MouseTool {
     }
 
     private void buildSignal(TrackPiece trackPiece, int xSc, int ySc) {
-        assert trackPiece.isValid();
-
         Rayf rayf = game.camera().unproject(xSc, ySc, game.getViewPort());
         Vector3f origin = new Vector3f(rayf.oX, rayf.oY, rayf.oZ);
         Vector3f direction = new Vector3f(rayf.dX, rayf.dY, rayf.dZ);
 
-        float fraction = TrackBuilder.getFraction(trackPiece, origin, direction);
-        RailNode targetNode = TrackBuilder.getIfExisting(game, trackPiece, fraction);
+        boolean snapToNode = game.keyControl().isControlPressed();
 
-        if (targetNode == null) {
+        WorldActions.defer(game, () -> {
             double gameTime = game.timer().getTime();
-            targetNode = RailTools.createSplit(game, trackPiece, fraction, gameTime);
-        }
+            // an earlier click may have removed or split the track
+            if (trackPiece.isDespawnedAt(gameTime)) return;
 
-        targetNode.addSignal(game, true);
+            float fraction = TrackBuilder.getFraction(trackPiece, origin, direction);
+            RailNode targetNode = TrackBuilder.getIfExisting(trackPiece, fraction, snapToNode);
+
+            if (targetNode == null) {
+                targetNode = RailTools.createSplit(game, trackPiece, fraction, gameTime);
+            }
+
+            targetNode.addSignal(game, true);
+        });
     }
 
     @Override
@@ -78,7 +83,8 @@ public class SignalBuilder implements MouseTool {
 
                 float fraction = TrackBuilder.getFraction(trackPiece, origin, direction);
                 Vector3f closestPoint = trackPiece.getPositionFromFraction(fraction);
-                RailNode ghostNodeTarget = TrackBuilder.getIfExisting(game, trackPiece, fraction);
+                boolean snapToNode = game.keyControl().isControlPressed();
+                RailNode ghostNodeTarget = TrackBuilder.getIfExisting(trackPiece, fraction, snapToNode);
 
                 if (ghostNodeTarget == null) {
                     Vector3f dir = trackPiece.getDirectionFromFraction(fraction);
@@ -109,8 +115,9 @@ public class SignalBuilder implements MouseTool {
         game.state().addEntity(new MouseToolVisuals(() -> isActive) {
             @Override
             public void draw(SGL gl, TickTime renderTime) {
-                if (ghostSignal != null) {
-                    ghostSignal.draw(gl, renderTime);
+                SignalEntity ghost = ghostSignal;
+                if (ghost != null) {
+                    ghost.draw(gl, renderTime);
                 }
             }
         });
