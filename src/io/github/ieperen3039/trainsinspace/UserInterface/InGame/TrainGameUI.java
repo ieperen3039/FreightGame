@@ -14,6 +14,7 @@ import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
 import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildMenu;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Inspector.EntityPage;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews.TrainOverview;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
 import org.joml.Vector2ic;
@@ -100,7 +101,8 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
 
     @Override
     public void inspect(GameEntity entity) {
-        // TODO inspector pages
+        EntityPage page = EntityPage.of(game, entity);
+        if (page != null) inspector.setPage(page);
     }
 
     @Override

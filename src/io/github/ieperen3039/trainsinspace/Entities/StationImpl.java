@@ -3,14 +3,12 @@ package io.github.ieperen3039.trainsinspace.Entities;
 import io.github.ieperen3039.ngn.DataStructures.Generic.Color4f;
 import io.github.ieperen3039.ngn.DataStructures.Generic.Pair;
 import io.github.ieperen3039.ngn.DataStructures.Generic.PairList;
-import io.github.ieperen3039.ngn.InputHandling.KeyControl;
 import io.github.ieperen3039.ngn.Rendering.Material;
 import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Rendering.Shaders.MaterialShader;
 import io.github.ieperen3039.ngn.Rendering.Shapes.GenericShapes;
 import io.github.ieperen3039.ngn.Rendering.Shapes.Shape;
 import io.github.ieperen3039.ngn.Tools.TickTime;
-import io.github.ieperen3039.ngn.UserInterface.Components.*;
 import io.github.ieperen3039.trainsinspace.Core.Coloring;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.DataStructures.Valuta;
@@ -22,18 +20,13 @@ import io.github.ieperen3039.trainsinspace.Network.SpecialNetworkNode;
 import io.github.ieperen3039.trainsinspace.Tracks.StraightTrack;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackType;
-import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
-import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.TrainConstructionMenu;
-import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.joml.*;
 import org.joml.Math;
 import org.joml.primitives.AABBf;
 import org.joml.primitives.AABBfc;
-import org.lwjgl.glfw.GLFW;
 
-import java.io.IOException;
-import java.io.Serial;
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -60,15 +53,14 @@ public class StationImpl extends Storage implements Station {
     private final RailNode[] backwardConnections;
     private final TrackPiece[] tracks;
     private final List<Pair<NetworkNode, Boolean>> nodes;
-    private final List<Industry> industries = new ArrayList<>();
+    // these lists are read by the ui while the game is running
+    private final List<Industry> industries = new CopyOnWriteArrayList<>();
     // make sure only one of each type is added to this collection
     private final Set<CargoType> industryAcceptedCargo = new HashSet<>();
     private final AABBf hitbox;
     private final Coloring coloring = new Coloring(Color4f.WHITE);
     private final PairList<Shape, Matrix4fc> collisionShape = new PairList<>(1);
-    private final List<Train> trains = new ArrayList<>();
-
-    private transient List<Runnable> trainArrivalListeners = new ArrayList<>();
+    private final List<Train> trains = new CopyOnWriteArrayList<>();
 
     /**
      * create a fixed station
@@ -218,12 +210,6 @@ public class StationImpl extends Storage implements Station {
         return stationName;
     }
 
-    public void onMouseClick(int button, KeyControl keys) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            game.gui().addFrame(new StationUI());
-        }
-    }
-
     public void setMarking(Coloring.Marking mark) {
         coloring.addMark(mark);
     }
@@ -307,16 +293,16 @@ public class StationImpl extends Storage implements Station {
     @Override
     public void addTrain(Train train) {
         this.trains.add(train);
-        trainArrivalListeners.forEach(Runnable::run);
     }
 
-    public void addArrivalListener(Runnable onTrainArrival) {
-        trainArrivalListeners.add(onTrainArrival);
+    /** @return the trains that were bought or stored at this station */
+    public List<Train> getTrains() {
+        return Collections.unmodifiableList(trains);
     }
 
-    public void removeArrivalListener(Runnable onTrainArrival) {
-        boolean success = trainArrivalListeners.remove(onTrainArrival);
-        assert success;
+    /** @return all industries in range of this station */
+    public List<Industry> getIndustries() {
+        return Collections.unmodifiableList(industries);
     }
 
     @Override
@@ -332,63 +318,5 @@ public class StationImpl extends Storage implements Station {
     @Override
     public void forEachCorner(Consumer<Vector3fc> action) {
         Station.forEachCorner(getPosition(), length, orientation, realWidth, action);
-    }
-
-    /**
-     * we don't want to store our {@link #trainArrivalListeners}, as these are (likely) GUI elements.
-     * We also don't want it to be null, just empty
-     */
-    @Serial
-    private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
-        in.defaultReadObject();
-        trainArrivalListeners = new ArrayList<>();
-    }
-
-    protected class StationUI extends SFrame {
-        private final SScrollableList trainList;
-
-        StationUI() {
-            super(stationName, 300, 0);
-            setMainPanel(SContainer.column(
-                    new SActiveTextComponent(() -> "Industries: " + industries, MainMenu.TEXT_PROPERTIES),
-                    new SActiveTextComponent(this::text, MainMenu.TEXT_PROPERTIES),
-                    new SButton("Build Train", this::openTrainBuilder),
-                    trainList = new SScrollableList(4)
-            ));
-
-            addArrivalListener(this::updateTrailList);
-            updateTrailList();
-        }
-
-        private String text() {
-            return "Cargo : " + getAvailableCargo();
-        }
-
-        private void openTrainBuilder() {
-            Station place = StationImpl.this;
-            TrainConstructionMenu frame = new TrainConstructionMenu(game, place);
-            game.gui().addFrame(frame);
-        }
-
-        @Override
-        public void dispose() {
-            removeArrivalListener(this::updateTrailList);
-        }
-
-        private void updateTrailList() {
-            trainList.clear();
-
-            for (Train train : trains) {
-                SContainer trainComponent = SContainer.row(
-                        new SButton(train.toString(), MainMenu.BUTTON_PROPERTIES_STRETCH, () -> openScreen(train)),
-                        new SButton(">", MainMenu.SQUARE_BUTTON_PROPS, train::start)
-                );
-                trainList.add(trainComponent);
-            }
-        }
-
-        private void openScreen(Train train) {
-            game.gui().addFrame(new TrainScreen(game, train));
-        }
     }
 }

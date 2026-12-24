@@ -1,7 +1,6 @@
 package io.github.ieperen3039.trainsinspace.InputHandling.MouseTool;
 
 import io.github.ieperen3039.ngn.DataStructures.Generic.Color4f;
-import io.github.ieperen3039.ngn.InputHandling.KeyControl;
 import io.github.ieperen3039.ngn.InputHandling.MouseTools.DefaultMouseTool;
 import io.github.ieperen3039.ngn.InputHandling.MouseTools.MouseTarget;
 import io.github.ieperen3039.trainsinspace.Core.Coloring;
@@ -9,7 +8,7 @@ import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.InputHandling.InputMapping;
-import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.GameUI;
 
 public class MyDefaultMouseTool extends DefaultMouseTool {
     private final Game game;
@@ -43,21 +42,22 @@ public class MyDefaultMouseTool extends DefaultMouseTool {
     }
 
     private void onEntityClick(GameEntity entity, int button) {
-        KeyControl keys = game.keyControl();
+        if (button != InputMapping.UseMouseTool.getButton()) return;
+        // do not leave the current page by clicking next to the target of the active tool
+        if (game.inputHandling().getMouseTool() != null) return;
 
-        if (entity instanceof Train train) {
-            if (button == InputMapping.UseMouseTool.getButton()) {
-                if (keys.isControlPressed()) {
+        if (entity instanceof Train train && game.keyControl().isControlPressed()) {
+            game.doAfterGameTick(() -> {
+                if (train.isStopping()) {
                     train.start();
-                    if (train.isStopping()) {
-                        train.start();
-                    } else {
-                        train.stop();
-                    }
                 } else {
-                    game.gui().addFrame(new TrainScreen(game, train));
+                    train.stop();
                 }
-            }
+            });
+            return;
         }
+
+        GameUI ui = game.ui();
+        if (ui != null) ui.inspect(entity);
     }
 }

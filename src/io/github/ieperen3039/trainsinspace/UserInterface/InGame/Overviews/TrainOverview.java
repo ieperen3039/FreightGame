@@ -6,7 +6,6 @@ import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.PlayerStatus;
 import io.github.ieperen3039.trainsinspace.Entities.Train;
 import io.github.ieperen3039.trainsinspace.Entities.TrainElement;
-import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.lwjgl.glfw.GLFW;
 
@@ -41,7 +40,7 @@ public class TrainOverview extends SPanel {
                     new SExtendedTextComponent(train.toString(), MainMenu.TEXT_PROPERTIES)
                             .setClickListener((button, xRel, yRel) -> {
                                 if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                                    game.gui().addFrame(new TrainScreen(game, train));
+                                    game.ui().inspect(train);
                                 }
                             }),
                     new STextComponent(

@@ -10,7 +10,6 @@ import io.github.ieperen3039.trainsinspace.DataStructures.Valuta;
 import io.github.ieperen3039.trainsinspace.Entities.*;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackType;
-import io.github.ieperen3039.trainsinspace.UserInterface.EntityScreens.TrainScreen;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 
 import java.util.ArrayList;
@@ -160,7 +159,7 @@ public class TrainConstructionMenu extends SFrame {
         player.trains.add(construction);
         game.state().addEntity(construction);
         targetPlace.addTrain(construction);
-        game.gui().addFrame(new TrainScreen(game, construction));
+        game.ui().inspect(construction);
 
         dispose();
     }

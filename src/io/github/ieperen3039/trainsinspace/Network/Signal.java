@@ -361,12 +361,16 @@ public class Signal implements Serializable {
         return pathToSignal;
     }
 
-    protected void revert() {
+    public void revert() {
         inNodeDirection = !inNodeDirection;
     }
 
     public void allowOppositeTraffic(boolean doAllow) {
         this.allowOppositeTraffic = doAllow;
+    }
+
+    public boolean allowsOppositeTraffic() {
+        return allowOppositeTraffic;
     }
 
     private static ArrayDeque<TrackPiece> getEmptyPath() {
