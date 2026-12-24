@@ -33,6 +33,8 @@ public class RailMovement implements Schedule.UpdateListener {
     private static final float SPEED_RESOLUTION = 1 / (DELTA_TIME * METERS_TO_MILLIS);
     public static final int SCAN_BUFFER_MILLIS = 10;
     private static final double SIGNAL_PATHING_TIMEOUT = 1.0 / 8;
+    /** when searching for the track before a given track, allows for rounding of the distances */
+    private static final int TRACK_SEARCH_MARGIN_MILLIS = 5;
     private static final int STOP_TARGET_SNAP_DISTANCE_MILLIS = 10;
 
     private static final Conditional ALWAYS = () -> true;
@@ -122,7 +124,9 @@ public class RailMovement implements Schedule.UpdateListener {
         this.isPositiveDirection = isPositiveDirection;
         this.speed = 0;
 
-        initPath();
+        // the path is only reserved when the train starts moving
+        this.scanTrackEndMillis = trackEndDistanceMillis;
+        this.scanIsInPathDirection = !scanEndNode.isInDirectionOf(startPiece);
     }
 
     /**
@@ -273,7 +277,7 @@ public class RailMovement implements Schedule.UpdateListener {
             accelerationAverage.add(accelerationFraction);
 
             // track our tail was on the previous tick (+1 to include equal)
-            TrackPiece prePiece = tracks.getPrevious(currentTotalMillis - trainLengthMillis + 1).left();
+            TrackPiece prePiece = getTrackAtDistance(currentTotalMillis - trainLengthMillis + 1).left();
 
             // update position
             // s = vt + at^2 // movement in meters
@@ -283,7 +287,7 @@ public class RailMovement implements Schedule.UpdateListener {
 
 
             // track our tail is now. when leaving a track, free it
-            TrackPiece postPiece = tracks.getPrevious(currentTotalMillis - trainLengthMillis + 1).left();
+            TrackPiece postPiece = getTrackAtDistance(currentTotalMillis - trainLengthMillis + 1).left();
             if (prePiece != postPiece) {
                 prePiece.setOccupied(false);
             }
@@ -299,6 +303,7 @@ public class RailMovement implements Schedule.UpdateListener {
                             initPath();
                             if (!scanEndNode.hasSignal()) {
                                 if (speed == 0) executeReversal();
+                                signalPathTimeout = updateTime + SIGNAL_PATHING_TIMEOUT;
                                 break;
                             }
                         }
@@ -336,16 +341,16 @@ public class RailMovement implements Schedule.UpdateListener {
                 }
             }
 
-            // case: the train is at the end of the track, and no new tracks are planned
-            if (reservedPath.isEmpty() && currentTotalMillis > trackEndDistanceMillis) {
-                Logger.ASSERT.print("Hit end of track", speed);
-                currentTotalMillis = trackEndDistanceMillis;
-                speed = 0; // full stop
-            }
-
             // case: train leaves current track
             while (currentTotalMillis > trackEndDistanceMillis) {
-                TrackPiece trackPiece = reservedPath.remove();
+                TrackPiece trackPiece = reservedPath.poll();
+
+                if (trackPiece == null) { // no new tracks are planned
+                    Logger.ASSERT.print("Hit end of track", speed);
+                    currentTotalMillis = trackEndDistanceMillis;
+                    speed = 0; // full stop
+                    break;
+                }
 
                 RailNode node = isPositiveDirection ? currentTrack.getEndNode() : currentTrack.getStartNode();
                 boolean positiveDirection = node.equals(trackPiece.getStartNode());
@@ -398,7 +403,13 @@ public class RailMovement implements Schedule.UpdateListener {
 
         double searchFromMillis = startDistanceMillis;
         while (currentTotalMillis > trackEndDistanceMillis) {
-            Pair<TrackPiece, Boolean> previous = tracks.getPrevious(searchFromMillis);
+            Pair<TrackPiece, Boolean> previous = tracks.getPrevious(searchFromMillis - TRACK_SEARCH_MARGIN_MILLIS);
+            if (previous == null || previous.left() == currentTrack || !previous.left().isConnectedTo(currentTrack)) {
+                // the train is longer than the track that it has travelled since it was placed
+                currentTotalMillis = trackEndDistanceMillis;
+                break;
+            }
+
             TrackPiece track = previous.left();
             long lengthMillis = (long) (track.getLength() * METERS_TO_MILLIS);
 
@@ -413,41 +424,54 @@ public class RailMovement implements Schedule.UpdateListener {
         initPath();
     }
 
-    /** initializes the reservedPath towards the next signal */
+    /** extends the reservedPath to the next signal, or to the target if there is no signal before it */
     private void initPath() {
-        scanEndNode = isPositiveDirection ? currentTrack.getEndNode() : currentTrack.getStartNode();
-        TrackPiece nextTrack = currentTrack;
-        scanTrackEndMillis = trackEndDistanceMillis;
+        TrackPiece lastTrack = reservedPath.peekLast();
+        if (lastTrack == null) {
+            lastTrack = currentTrack;
+            scanEndNode = isPositiveDirection ? currentTrack.getEndNode() : currentTrack.getStartNode();
+            scanTrackEndMillis = trackEndDistanceMillis;
+            // we may already be at the target, for instance when spawning
+            checkForTarget(lastTrack);
+        }
 
         NetworkPosition target = controller.getTarget(0);
         NetworkPathFinder.Path path = null; // lazy init
 
         while (!scanEndNode.hasSignal()) {
             NetworkNode networkNode = scanEndNode.getNetworkNode();
-            List<NetworkNode.Direction> next = networkNode.getNext(nextTrack);
-            if (next.isEmpty()) break;
+            List<NetworkNode.Direction> next = networkNode.getNext(lastTrack);
+            // null if the track has been removed or split while we were on it
+            if (next == null || next.isEmpty()) break;
 
-            if (!networkNode.isNetworkCritical()) { // straight w/o signal
-                assert next.size() == 1;
+            TrackPiece nextTrack = null;
+
+            if (next.size() == 1 && !networkNode.isNetworkCritical()) { // straight w/o signal
                 nextTrack = next.get(0).trackPiece;
 
+            } else if (target == null) {
+                int randIndex = Toolbox.random.nextInt(next.size());
+                nextTrack = next.get(randIndex).trackPiece;
+
             } else {
-                if (target == null) {
-                    int randIndex = Toolbox.random.nextInt(next.size());
-                    nextTrack = next.get(randIndex).trackPiece;
+                // we have to accept all network-critical nodes in path
+                // hence even if it is straight, we have to do path finding.
+                if (path == null) {
+                    path = new NetworkPathFinder(lastTrack, networkNode, target).call();
+                    if (path == null) break;
+                }
+
+                if (path.isEmpty()) {
+                    // This node belongs to the target. If we are leaving the target here, then we wait for the next target
+                    if (target.containsNode(lastTrack, networkNode)) break;
+                    // otherwise, we have yet to enter it
+                    nextTrack = next.get(0).trackPiece;
 
                 } else {
-                    // we have to accept all network-critical nodes in path
-                    // hence even if it is straight, we have to do path finding.
-                    if (path == null) {
-                        path = new NetworkPathFinder(nextTrack, networkNode, target).call();
-                        if (path == null) return;
-                    }
-
                     NetworkNode targetNode = path.remove();
 
                     for (NetworkNode.Direction entry : next) {
-                        if (entry.network.equals(targetNode)) {
+                        if (targetNode.equals(entry.network)) {
                             nextTrack = entry.trackPiece;
                             break;
                         }
@@ -455,11 +479,19 @@ public class RailMovement implements Schedule.UpdateListener {
                 }
             }
 
+            // nothing found, or a loop without signals
+            if (nextTrack == null || isInPath(nextTrack)) break;
+
             nextTrack.setOccupied(true);
             appendToPath(nextTrack);
+            lastTrack = nextTrack;
         }
 
-        scanIsInPathDirection = !scanEndNode.isInDirectionOf(nextTrack);
+        scanIsInPathDirection = !scanEndNode.isInDirectionOf(lastTrack);
+    }
+
+    private boolean isInPath(TrackPiece track) {
+        return track == currentTrack || reservedPath.contains(track);
     }
 
     /** Adds the given track piece to the path that this movement is going to traverse. */
@@ -472,10 +504,14 @@ public class RailMovement implements Schedule.UpdateListener {
 
         scanEndNode = nextTrack.getNot(scanEndNode);
         scanTrackEndMillis = newScanTrackEndMillis;
-        NetworkNode scanNode = scanEndNode.getNetworkNode();
 
+        checkForTarget(nextTrack);
+    }
+
+    /** makes the train stop at the scanEndNode, if that is where the train should go to */
+    private void checkForTarget(TrackPiece scanTrack) {
         NetworkPosition target = controller.getTarget(scanIsAhead ? 1 : 0);
-        if (target != null && target.containsNode(nextTrack, scanNode)) {
+        if (target != null && target.containsNode(scanTrack, scanEndNode.getNetworkNode())) {
             scanIsAhead = true;
 
             SpeedTarget speedTarget = new SpeedTarget(
@@ -493,7 +529,8 @@ public class RailMovement implements Schedule.UpdateListener {
 
         float trackLength = next.getLength();
         long trackStartDistanceMillis = trackEndDistanceMillis;
-        trackEndDistanceMillis = (long) (trackStartDistanceMillis + trackLength * METERS_TO_MILLIS);
+        // add as long: a float loses precision after a few kilometers
+        trackEndDistanceMillis = trackStartDistanceMillis + (long) (trackLength * METERS_TO_MILLIS);
         tracks.add(new Pair<>(next, positiveDirection), trackStartDistanceMillis);
 
         RailNode newNode;
@@ -512,25 +549,35 @@ public class RailMovement implements Schedule.UpdateListener {
     }
 
     @Override
-    public void onScheduleUpdate(NetworkPosition element) {
+    public synchronized void onScheduleUpdate(NetworkPosition element) {
+        scanIsAhead = false;
+
         if (speed == 0) {
             NetworkNode scanEndNodeNetworkNode = scanEndNode.getNetworkNode();
 
             // if the train is halfway an empty track (e.g. upon spawning),
             // extend path to next switch like the pathfinder requires
             if (!scanEndNodeNetworkNode.isNetworkCritical()) {
-                synchronized (this) {
-                    TrackPiece nextTrack = reservedPath.peekLast();
-                    if (nextTrack == null) {
-                        nextTrack = currentTrack;
+                TrackPiece nextTrack = reservedPath.peekLast();
+                if (nextTrack == null) {
+                    nextTrack = currentTrack;
+                }
+
+                do {
+                    List<NetworkNode.Direction> next = scanEndNodeNetworkNode.getNext(nextTrack);
+
+                    // the track has been removed or split while we were on it, or this is a loop without switches
+                    if (next == null || next.isEmpty() || isInPath(next.get(0).trackPiece)) {
+                        Logger.ERROR.print("No path found to next schedule element");
+                        return;
                     }
 
-                    do {
-                        nextTrack = scanEndNodeNetworkNode.getNext(nextTrack).get(0).trackPiece;
-                        appendToPath(nextTrack);
-                        scanEndNodeNetworkNode = scanEndNode.getNetworkNode();
-                    } while (!scanEndNodeNetworkNode.isNetworkCritical());
-                }
+                    nextTrack = next.get(0).trackPiece;
+                    appendToPath(nextTrack);
+                    scanEndNodeNetworkNode = scanEndNode.getNetworkNode();
+                } while (!scanEndNodeNetworkNode.isNetworkCritical());
+
+                scanIsInPathDirection = !scanEndNode.isInDirectionOf(nextTrack);
             }
 
             // compute both directions to find the direction to start
@@ -543,7 +590,6 @@ public class RailMovement implements Schedule.UpdateListener {
             boolean inSameDirection;
             if (pathInDirection == null && pathAgainstDirection == null) {
                 Logger.ERROR.print("No path found to next schedule element");
-                scanIsAhead = false;
                 return;
             }
             else if (pathInDirection == null) {
@@ -553,13 +599,11 @@ public class RailMovement implements Schedule.UpdateListener {
                 inSameDirection = true;
 
             } else {
-                inSameDirection = pathInDirection.getPathLength() < pathAgainstDirection.getPathLength();
+                inSameDirection = pathInDirection.getPathLength() <= pathAgainstDirection.getPathLength();
             }
 
             if (!inSameDirection) executeReversal();
         }
-
-        scanIsAhead = false;
     }
 
     public synchronized void setPosition(double time, TrackPiece startPiece, boolean inPositiveDirection) {
@@ -572,6 +616,7 @@ public class RailMovement implements Schedule.UpdateListener {
         activeSpeedTargets.clear();
         clearPath();
         commitTrack(startPiece, inPositiveDirection);
+        startPiece.setOccupied(true);
 
         currentTotalMillis += trainLengthMillis;
         updateTime = time;
@@ -584,6 +629,26 @@ public class RailMovement implements Schedule.UpdateListener {
         }
         reservedPath.clear();
         futureSpeedTargets.clear();
+        scanIsAhead = false;
+    }
+
+    /** frees all tracks that are reserved by or below the train. To be called when the train is removed */
+    public synchronized void freeTracks() {
+        clearPath();
+        currentTrack.setOccupied(false);
+
+        long tailMillis = currentTotalMillis - trainLengthMillis;
+        long trackStartMillis = trackEndDistanceMillis - (long) (currentTrack.getLength() * METERS_TO_MILLIS);
+        TrackPiece track = currentTrack;
+
+        while (trackStartMillis > tailMillis) {
+            Pair<TrackPiece, Boolean> previous = tracks.getPrevious(trackStartMillis - TRACK_SEARCH_MARGIN_MILLIS);
+            if (previous == null || previous.left() == track || !previous.left().isConnectedTo(track)) return;
+
+            track = previous.left();
+            track.setOccupied(false);
+            trackStartMillis -= (long) (track.getLength() * METERS_TO_MILLIS);
+        }
     }
 
     private int getBreakDistanceMillis(float currentSpeed, float targetSpeed) {
@@ -620,7 +685,19 @@ public class RailMovement implements Schedule.UpdateListener {
     }
 
     public Pair<TrackPiece, Boolean> getTracksAt(double timeStamp) {
-        return tracks.getPrevious(totalMillimeters.getInterpolated(timeStamp));
+        return getTrackAtDistance(totalMillimeters.getInterpolated(timeStamp));
+    }
+
+    /** @return the track on the given total distance, or the first known track if we have not been there */
+    private Pair<TrackPiece, Boolean> getTrackAtDistance(double totalMillis) {
+        Pair<TrackPiece, Boolean> track = tracks.getPrevious(totalMillis);
+        return track == null ? tracks.getNext(Double.NEGATIVE_INFINITY) : track;
+    }
+
+    private float getFractionOnTrack(TrackPiece track, double totalMillis) {
+        float fraction = totalToLocalDistance.getInterpolated(totalMillis) / track.getLength();
+        // a part of the train may stick out of the track that it was placed on
+        return Math.max(0, Math.min(1, fraction));
     }
 
     /**
@@ -632,22 +709,14 @@ public class RailMovement implements Schedule.UpdateListener {
 
     /**
      * Computes the position on the given time, and adds the given displacement to that position. The result is a
-     * position exactly {@code displacement} further.
+     * position exactly {@code displacement} further. This does not update the movement: time should not be later than
+     * the last update.
      * @return the interpolated position on the given time
      */
     public Vector3f getPosition(double time, float displacement) {
-        update(time);
-
         double totalMillis = totalMillimeters.getInterpolated(time) + displacement * METERS_TO_MILLIS;
-        Pair<TrackPiece, Boolean> previous = tracks.getPrevious(totalMillis);
-        if (previous == null) previous = tracks.getNext(totalMillis);
-        TrackPiece track = previous.left();
-        float localDistance = totalToLocalDistance.getInterpolated(totalMillis);
-
-        float trackLength = track.getLength();
-        assert trackLength > 0;
-        float fractionTravelled = localDistance / trackLength;
-        return track.getPositionFromFraction(fractionTravelled);
+        TrackPiece track = getTrackAtDistance(totalMillis).left();
+        return track.getPositionFromFraction(getFractionOnTrack(track, totalMillis));
     }
 
     /**
@@ -661,16 +730,10 @@ public class RailMovement implements Schedule.UpdateListener {
      * @return the interpolated direction of movement (derivative of position) on the given time
      */
     public Vector3f getDirection(double time, float displacement) {
-        update(time);
-
         double distanceMillis = totalMillimeters.getInterpolated(time) + displacement * METERS_TO_MILLIS;
-        float localDistance = totalToLocalDistance.getInterpolated(distanceMillis);
-        Pair<TrackPiece, Boolean> activeTrack = tracks.getPrevious(distanceMillis);
-        if (activeTrack == null) activeTrack = tracks.getNext(distanceMillis);
+        Pair<TrackPiece, Boolean> activeTrack = getTrackAtDistance(distanceMillis);
         TrackPiece track = activeTrack.left();
-
-        float fractionTravelled = localDistance / track.getLength();
-        Vector3f directionOfTrack = track.getDirectionFromFraction(fractionTravelled);
+        Vector3f directionOfTrack = track.getDirectionFromFraction(getFractionOnTrack(track, distanceMillis));
 
         Boolean isPositive = activeTrack.right();
         if (!isPositive) directionOfTrack.negate();
@@ -684,7 +747,6 @@ public class RailMovement implements Schedule.UpdateListener {
     }
 
     public Quaternionf getRotation(double time, float displacement) {
-        //  update(time); // included in getDirection(time)
         Vector3f direction = getDirection(time, displacement);
         return Vectors.xTo(direction);
     }

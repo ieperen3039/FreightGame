@@ -70,7 +70,6 @@ public class Train extends GameEntity {
         this.storagePosition = storagePosition;
         TrackPiece anyTrack = storagePosition.getTracks().get(0);
         this.positionEngine = new RailMovement(game, this, spawnTime, anyTrack, true);
-        addScheduleListener(positionEngine);
         positionEngine.stop();
         timeOfStore = Double.NEGATIVE_INFINITY;
     }
@@ -78,6 +77,7 @@ public class Train extends GameEntity {
     @Override
     public void update() {
         double gameTime = game.timer().getTime();
+        if (isDespawnedAt(gameTime)) return;
 
         if (storagePosition != null) {
             if (!positionEngine.isStopping()) {
@@ -142,63 +142,52 @@ public class Train extends GameEntity {
 
         // autospawn on the best place available
         List<TrackPiece> tracks = storagePosition.getTracks();
-        NetworkPathFinder.Path bestPath = NetworkPathFinder.Path.infinite();
 
-        if (currentTarget == null) {
+        if (currentTarget == null || CHOOSE_RANDOM_SPAWN_TRACK) {
             TrackPiece track = Toolbox.getRandomConditional(tracks, t -> !t.isOccupied());
             if (track == null) return;
 
-            placeTrain(track, true);
-            return;
+            if (currentTarget == null) {
+                placeTrain(track, true);
+                return;
+            }
+
+            tracks = List.of(track);
         }
 
         // TODO path finding cooldown?
-        if (CHOOSE_RANDOM_SPAWN_TRACK) {
-            TrackPiece track = Toolbox.getRandomConditional(tracks, t -> !t.isOccupied());
-            if (track == null) return;
+        TrackPiece spawnTrack = null;
+        boolean inPositiveDirection = true;
+        float bestPathLength = Float.POSITIVE_INFINITY;
 
+        for (TrackPiece track : tracks) {
+            if (track.isOccupied()) continue;
 
-            NetworkPathFinder.Path pathViaStart = new NetworkPathFinder(
-                    track, track.getStartNode().getNetworkNode(), currentTarget
-            ).call();
+            float lengthViaStart = getPathLength(track, track.getStartNode(), currentTarget);
+            if (lengthViaStart < bestPathLength) {
+                spawnTrack = track;
+                inPositiveDirection = false;
+                bestPathLength = lengthViaStart;
+            }
 
-            NetworkPathFinder.Path pathViaEnd = new NetworkPathFinder(
-                    track, track.getEndNode().getNetworkNode(), currentTarget
-            ).call();
-
-            bestPath = pathViaStart.getPathLength() < pathViaEnd.getPathLength() ? pathViaStart : pathViaEnd;
-
-        } else {
-            for (TrackPiece track : tracks) {
-                if (track.isOccupied()) continue;
-
-                NetworkPathFinder.Path pathViaStart = new NetworkPathFinder(
-                        track, track.getStartNode().getNetworkNode(), currentTarget
-                ).call();
-
-                if (pathViaStart.getPathLength() < bestPath.getPathLength()) {
-                    bestPath = pathViaStart;
-                }
-
-                NetworkPathFinder.Path pathViaEnd = new NetworkPathFinder(
-                        track, track.getEndNode().getNetworkNode(), currentTarget
-                ).call();
-
-                if (pathViaEnd.getPathLength() < bestPath.getPathLength()) {
-                    bestPath = pathViaEnd;
-                }
+            float lengthViaEnd = getPathLength(track, track.getEndNode(), currentTarget);
+            if (lengthViaEnd < bestPathLength) {
+                spawnTrack = track;
+                inPositiveDirection = true;
+                bestPathLength = lengthViaEnd;
             }
         }
 
-        // no available track
-        if (bestPath.isEmpty()) return;
-        assert bestPath.size() > 1 : "train is already at destination";
+        // no available track, or the target can't be reached
+        if (spawnTrack == null) return;
 
-        NetworkNode first = bestPath.removeFirst();
-        NetworkNode second = bestPath.removeFirst();
-        TrackPiece spawnTrack = first.getEntryOf(second).trackPiece;
-        NetworkNode trackEndNode = spawnTrack.getEndNode().getNetworkNode();
-        placeTrain(spawnTrack, trackEndNode.equals(second));
+        placeTrain(spawnTrack, inPositiveDirection);
+    }
+
+    /** @return the distance to target when leaving the given track via the given node, or infinity if there is no path */
+    private static float getPathLength(TrackPiece track, RailNode node, NetworkPosition target) {
+        NetworkPathFinder.Path path = new NetworkPathFinder(track, node.getNetworkNode(), target).call();
+        return path == null ? Float.POSITIVE_INFINITY : path.getPathLength();
     }
 
     /** station -> train */
@@ -302,7 +291,7 @@ public class Train extends GameEntity {
     @Override
     public void draw(SGL gl, TickTime renderTime) {
         if (entities.isEmpty()) return;
-        double now = renderTime.getTime();
+        double now = getDrawTime();
         if (now > timeOfStore && now < timeOfUnstore) return;
         // position 0 is on the very front of the first wagon, hence the middle of first wagon is displaced
         float displacement = entities.get(0).getProperties().length / 2;
@@ -315,6 +304,16 @@ public class Train extends GameEntity {
             entity.draw(gl, position, rotation, entityId, coloring.getColor());
             displacement += entity.getProperties().length;
         }
+    }
+
+    /**
+     * The time of the renderer is unrelated to the game time, as only the latter can be paused or scaled.
+     * @return the game time to draw, which is one game tick behind to be able to interpolate between ticks
+     */
+    private double getDrawTime() {
+        TickTime timer = game.timer();
+        double gameTime = timer.getTime();
+        return Math.min(gameTime, gameTime - timer.getDeltaTimeSeconds() + timer.getSecondsSinceLastUpdate());
     }
 
     public Vector3fc getPosition(double time) {
@@ -409,7 +408,7 @@ public class Train extends GameEntity {
     @Override
     public void despawn(double gameTime) {
         super.despawn(gameTime);
-        positionEngine.clearPath();
+        positionEngine.freeTracks();
     }
 
     /**
