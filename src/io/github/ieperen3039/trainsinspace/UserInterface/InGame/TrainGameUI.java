@@ -2,7 +2,6 @@ package io.github.ieperen3039.trainsinspace.UserInterface.InGame;
 
 import io.github.ieperen3039.ngn.AssetHandling.Asset;
 import io.github.ieperen3039.ngn.Tools.Logger;
-import io.github.ieperen3039.ngn.Tools.Vectors;
 import io.github.ieperen3039.ngn.UserInterface.Components.*;
 import io.github.ieperen3039.ngn.UserInterface.LayoutManagers.SingleElementLayout;
 import io.github.ieperen3039.ngn.UserInterface.Rendering.NGFont;
@@ -10,79 +9,135 @@ import io.github.ieperen3039.ngn.UserInterface.Rendering.SFrameLookAndFeel;
 import io.github.ieperen3039.ngn.UserInterface.SComponentProperties;
 import io.github.ieperen3039.trainsinspace.Core.Game;
 import io.github.ieperen3039.trainsinspace.Core.TrainGame;
+import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
 import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildMenu;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews.TrainOverview;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
+import org.joml.Vector2ic;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.stream.Stream;
 
 import static io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu.*;
 
 /**
+ * The in-game ui, consisting of a number of fixed regions around the world view.
+ * <pre>
+ * +---------------------------------+
+ * | top bar                         |
+ * +------+----------------+---------+
+ * | rail | overlay (over  | inspec- |
+ * |      | the world)     | tor     |
+ * |      +----------------+         |
+ * |      | tool options   |         |
+ * +------+----------------+---------+
+ * </pre>
+ * The size of each region is constant, such that the ui never jumps around. Pages must be designed to fit these sizes,
+ * and together the regions fit in a window of 1280 x 720.
  * @author Geert van Ieperen created on 2-9-2020.
  */
-public class TrainGameUI extends SContainer.GhostContainer {
-    private static final SComponentProperties MONEY_TEXT_PROPERTIES = new SComponentProperties(
-            0, 100, true, false, NGFont.TextType.REGULAR, SFrameLookAndFeel.Alignment.CENTER_MIDDLE
-    );
+public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
+    private static final int TOOL_OPTIONS_HEIGHT = 60;
+    private static final int INSPECTOR_WIDTH = 320;
+    private static final int INSPECTOR_HEIGHT = 500;
+    private static final int OVERLAY_WIDTH = 700;
+    private static final int OVERLAY_HEIGHT = 540;
 
-    private final SComponentArea mainArea;
+    private static final SComponentProperties MONEY_TEXT_PROPERTIES = new SComponentProperties(
+            200, 30, false, false, NGFont.TextType.TITLE, SFrameLookAndFeel.Alignment.LEFT_MIDDLE
+    );
+    private static final String DEFAULT_HINT = "Click on a train, station or signal to inspect it";
+
+    private final Game game;
+    private final PageRegion inspector = new PageRegion(INSPECTOR_WIDTH, INSPECTOR_HEIGHT, false);
+    private final PageRegion overlay = new PageRegion(OVERLAY_WIDTH, OVERLAY_HEIGHT, true);
+    private final SComponentArea toolOptions = new SComponentArea(OVERLAY_WIDTH, TOOL_OPTIONS_HEIGHT);
+
+    private boolean escapeWasPressed = false;
 
     public TrainGameUI(Game game, MenuFunctions dispatch) {
         super(new SingleElementLayout());
+        this.game = game;
+
+        toolOptions.setGrowthPolicy(true, false);
+        showToolOptions(null);
 
         add(SContainer.column(
-                (mainArea = new SComponentArea(0, 0)).setGrowthPolicy(true, true),
+                getTopBar(game, dispatch),
                 SContainer.row(
-                        // money element
-                        new SPanel(
-                                new SActiveTextComponent(() -> "$" + game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES)
-                        ),
-                        SPanel.column(
-//                                new SFiller(), // could be the notification feed
-                                getBottomButtonRow(game, dispatch)
-                        ),
-                        new SPanel(new SFiller())
-                ).setGrowthPolicy(true, false)
+                        getRail(game),
+                        SContainer.column(overlay, toolOptions),
+                        inspector
+                )
         ));
-        Logger.printOnline(() -> Vectors.toString(mainArea.getSize()));
     }
 
-    private SContainer getBottomButtonRow(Game game, MenuFunctions dispatch) {
-        return SContainer.row(
-                new SButton(
-                        "Build Object",
-                        () -> mainArea.show(SContainer.row(
-                                SPanel.column(
-                                        new STextComponent("Build Menu", TEXT_PROPERTIES),
-                                        new BuildMenu(game, mainArea::hide).setGrowthPolicy(false, true)
-                                ),
-                                new SFiller()
-                        ))
-                ),
-                new SButton(
-                        "Overviews",
-                        () -> mainArea.show(SContainer.column(
-                                new STabPanel.Builder()
-                                        .add("Trains", new TrainOverview(game))
-                                        .get(TEXT_PROPERTIES),
-                                SPanel.row(
-                                        new SFiller(),
-                                        new SButton("Close", BUTTON_PROPERTIES_STATIC, mainArea::hide)
-                                )
-                        ))
-                ),
-                new SButton(
-                        "Options",
-                        () -> game.gui().addFrameCenter(
-                                getOptionsMenu(game, dispatch),
-                                game.window()
-                        )
+    private SContainer getTopBar(Game game, MenuFunctions dispatch) {
+        return new DockPanel(SContainer.row(
+                new SActiveTextComponent(() -> "$" + game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES),
+                SFiller.horizontal(),
+                new SButton("Menu", BUTTON_PROPERTIES_STATIC,
+                        () -> game.gui().addFrameCenter(getOptionsMenu(game, dispatch), game.window())
                 )
-        );
+        ));
+    }
+
+    private SContainer getRail(Game game) {
+        return new DockPanel(SContainer.column(
+                new BuildMenu(game),
+                SFiller.vertical(),
+                new SButton("Overview", BUTTON_PROPERTIES_STRETCH, () -> showOverlay(new UIPage("Trains") {
+                    @Override
+                    protected SComponent createContent() {
+                        return new TrainOverview(game);
+                    }
+                }))
+        ));
+    }
+
+    @Override
+    public void inspect(GameEntity entity) {
+        // TODO inspector pages
+    }
+
+    @Override
+    public void pushInspector(UIPage page) {
+        inspector.pushPage(page);
+    }
+
+    @Override
+    public final void showToolOptions(SComponent options) {
+        SComponent content = options == null ? new STextComponent(DEFAULT_HINT, TEXT_PROPERTIES) : options;
+        toolOptions.show(new DockPanel(content));
+    }
+
+    @Override
+    public void showOverlay(UIPage page) {
+        overlay.setPage(page);
+    }
+
+    @Override
+    public void closeOverlay() {
+        overlay.closeAll();
+    }
+
+    @Override
+    public void draw(SFrameLookAndFeel design, Vector2ic screenPosition) {
+        // drawing happens on the main thread, the only thread that is allowed to query keys
+        boolean escapeIsPressed = game.window().isKeyPressed(GLFW.GLFW_KEY_ESCAPE);
+        if (escapeIsPressed && !escapeWasPressed) {
+            if (overlay.isEmpty()) {
+                inspector.closeAll();
+            } else {
+                overlay.closeAll();
+            }
+        }
+        escapeWasPressed = escapeIsPressed;
+
+        super.draw(design, screenPosition);
     }
 
     private SFrame getOptionsMenu(Game game, MenuFunctions dispatch) {

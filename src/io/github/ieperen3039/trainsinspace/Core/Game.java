@@ -8,6 +8,7 @@ import io.github.ieperen3039.trainsinspace.GameState.GameState;
 import io.github.ieperen3039.trainsinspace.Mods.TypeCollection;
 import io.github.ieperen3039.trainsinspace.Particles.GameParticles;
 import io.github.ieperen3039.trainsinspace.Settings.Settings;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.GameUI;
 
 /**
  * A collection of references to any major element of the game.
@@ -31,4 +32,10 @@ public interface Game extends Main {
     GameParticles particles();
 
     TypeCollection objectTypes();
+
+    /** @return the in-game user interface, or null if no game is running. */
+    GameUI ui();
+
+    /** schedules the given action to be executed on the game thread, after the current game tick */
+    void doAfterGameTick(Runnable action);
 }

@@ -16,7 +16,7 @@ import java.util.List;
 public class BuildMenu extends SPanel {
     private static final SComponentProperties BUTTON_PROPERTIES = new SComponentProperties(250, 50, true, false);
 
-    public BuildMenu(Game game, Runnable closeAction) {
+    public BuildMenu(Game game) {
         super(new SingleElementLayout());
         List<TrackType> trackTypes = game.objectTypes().trackTypes;
         SDropDown typeChooser = new SDropDown(game.gui(), BUTTON_PROPERTIES, 0, trackTypes);
@@ -46,13 +46,8 @@ public class BuildMenu extends SPanel {
                 active ? new EntityRemover(game, removeElement) : null)
         );
 
-        SButton closeMenu = new SButton("Close", BUTTON_PROPERTIES, () -> {
-            game.inputHandling().setMouseTool(null);
-            closeAction.run();
-        });
-
         add(SContainer.column(
-                typeChooser, buildTrack, buildStation, buildSignal, buildTrain, removeElement, new SFiller(), closeMenu
+                typeChooser, buildTrack, buildStation, buildSignal, buildTrain, removeElement
         ));
 
         setGrowthPolicy(false, false);
