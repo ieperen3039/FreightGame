@@ -18,7 +18,7 @@ res/                     runtime assets loaded through NGN's Asset system
 mod/                     directory for json based plugin for adding assets to the game
   base/                  the base tracks, trains, cargo etc.
 src/…/
-  Boot.java              main(); parses -debug / -quiet / -lwjgl-debug, runs new TrainGame().root()
+  Boot.java              main(); parses -debug / -quiet / -lwjgl-debug / -headless, runs new TrainGame().root()
   Core/                  composition root and shared interfaces
     TrainGame            implements Game + ModLoader; creates/wires/cleans up every aspect; save/load
     Game                 interface: extends NGN Main, exposes state(), map(), lights(), particles(), objectTypes(), playerStatus()
@@ -44,7 +44,11 @@ src/…/
                          MapSelector (mouse picking against terrain), IntersectionTester
   Camera/                TycoonFixedCamera (NGN Camera impl), CameraLight
   InputHandling/         MouseTool and MouseTargets impl, keybinds (InputMapping)
-  Menu/                  Main/{MainMenu, NewGameFrame}; InGame/{TrainGameUI, Build/*, Overviews/TrainOverview}; S3DModelDisplay
+  UserInterface/         Main/{MainMenu, NewGameFrame}; TrainGameLookAndFeel; S3DModelDisplay
+    InGame/              GameUI (interface), TrainGameUI (layout of the docked regions), PageRegion, UIPage, LiveList
+      Inspector/         pages about one entity: EntityPage (factory) -> TrainPage, StationPage, SignalPage; SchedulePage
+      Overlay/           large pages over the world: TrainListPage, TrainBuilderPage
+      Build/             BuildRail (tool buttons + options) and the build MouseTools
   Mods/                  Mod, InitialisationMod, SoftMod (JSON-defined content), TypeCollection (registry), CargoType
   Content/Scenario/      Scenario (template: mods -> map -> entities -> camera -> light -> startGame) and concrete scenarios
   Particles/             GameParticles, ParticleCloud, Particles (factory), ParticleShader
@@ -69,28 +73,36 @@ Starting a game goes through `Scenario.apply(game)`: pick mods → `ModLoader.in
 - `GameMap`/`HeightMap` is the terrain (grid of heights, chunked meshes, ray intersection); `MapGeneratorMod`s produce the height array.
 - `PlayerStatus` holds money and the train/station lists. `Valuta` is the money type.
 
-**Input / UI.** NGN's `MouseToolCallbacks` dispatches clicks through three selection layers set in `TrainGame`: `GameLoop` (entity picking via the colour-id `ClickShader`), `MapSelector` (terrain ray), `UISelector` (NGN GUI). The active `MouseTool` (build tools in `Menu/InGame/Build`, `EntityActionTool`) receives `MouseTarget`s (`MouseTargetEntity`, `MouseTargetMap`). Windows are NGN `SFrame`s managed by `FrameManagerImpl`.
+**Input / UI.** NGN's `MouseToolCallbacks` dispatches clicks through three selection layers set in `TrainGame`: `GameLoop` (entity picking via the colour-id `ClickShader`), `MapSelector` (terrain ray), `UISelector` (NGN GUI). The active `MouseTool` (build tools in `UserInterface/InGame/Build`, `EntityActionTool`) receives `MouseTarget`s (`MouseTargetEntity`, `MouseTargetMap`). The main menu and the options menu are NGN `SFrame`s managed by `FrameManagerImpl`.
+
+**In-game UI.** All in-game UI is docked in regions of constant size; do not open `SFrame`s for it. Use `Game.ui()` (`GameUI`): `inspect(entity)`, `pushInspector(page)`, `showOverlay(page)`, `showToolOptions(component)`. Content is a `UIPage`; `update()` runs on the render thread and takes a snapshot of the data to show, `onShow`/`onClose` manage resources, and `isExpired` closes the page. A page must fit its region (`TrainGameUI` holds the sizes, for a window of at least 1280 x 720); too large content is refused by `SComponentArea.show` with only a log message. To support a new entity, add its page to `EntityPage.of`. Change the world from a button through `Game.doAfterGameTick`.
 
 **Rendering.** `RenderLoop.renderSequence(shader).add(gl -> …)` in `TrainGame.init`: (1) BlinnPhong: lights, map, entities; (2) Particle shader: particles; (3) Click shader: entities again for picking; plus the HUD (`frameManager::draw`). Entities draw themselves with NGN `SGL` (matrix stack + shader), meshes/shaders loaded as NGN `Asset`s.
 
 **Persistence.** `TrainGame.saveGame/loadGame` pause the game loop and write a Java-serialization stream: version, mod names, settings, timer, camera, map (`Externalizable`), lights, particles, all entities (`GameLoop.writeTo`), player status, `"END"`. Transient fields (`game`, track `type`, asset handles) must be restored via `init`/`restore` after loading.
 
+## Unattended runs
+
+`-headless` shows no error dialogs, and the process exits with code 1 when a loop crashes. The window still opens. `TycoonCamera` scrolls when the mouse is near the edge of the window; replace it with a `StaticCamera` for reproducible screenshots.
+
 ## Threading overview
 
 | Thread | Owner | Runs |
 |---|---|---|
-| Main / render thread | `TrainGame.root()` → `RenderLoop.run()` (`TARGET_FPS`) | all GL calls, `draw(SGL)` of entities/map/particles, GUI drawing, GLFW event polling (input callbacks, tool `onPress`/`onHover`, camera input) |
+| Main / render thread | `TrainGame.root()` → `RenderLoop.run()` (`TARGET_FPS`) | all GL calls, `draw(SGL)` of entities/map/particles, GUI drawing, GLFW event polling |
+| Input thread | NGN `MouseToolCallbacks` | tool `onPress`/`onHover`, button listeners, camera input |
 | `Gameloop` thread | `GameLoop extends GenericThreadLoop` (`TARGET_TPS`) | `GameLoop.update`: `entity.update()` for all entities, `PlayerStatus.update()`, entity add/remove; also train movement, signals, cargo, industries |
 
 Both loops derive from NGN's `GenericThreadLoop`, which provides: fixed-rate ticking, `pause()`/`unPause()`/`isPaused()` (a `CountDownLatch`), `initiateStop()`, and `defer(Runnable)` (a queue drained after each tick on that loop's own thread).
 
 Cross-thread mechanisms in this code base:
 - `Game.executeOnRenderThread(Runnable)` (`TrainGame`): runs immediately if already on the main thread, otherwise `renderer.defer`. Use it for GL resource creation/disposal (e.g. `mesh::dispose`) and `Asset.dropAll`.
-- `TrainGame.doAfterGameTick(Runnable)`: `gameState.defer`; use it to mutate game state from the UI/input thread safely.
+- `Game.doAfterGameTick(Runnable)`: `gameState.defer`; use it to mutate game state from the UI/input thread safely.
 - `GameLoop`: `entities` is a `CopyOnWriteArrayList` (render thread iterates while the game thread mutates); new entities go through a `newEntities` buffer (`synchronized`) and are merged at the end of a tick. `entityIdMap` (id → entity, used for click picking) is guarded by `synchronized`.
 - Save/load: `pause()` then spin on `isPaused()` before touching state.
 - Other locks: `Coloring` (synchronized), `HeightMap.generate/cleanup/writeExternal` (`synchronized(this)`), `GameParticles` (`synchronized(this)`), `RailMovement.update/setProperties/setPosition/executeReversal` (`synchronized`), `GameEntity.nextEntityId` (`AtomicInteger`), `Tools/AutoLock` (try-with-resources `ReentrantLock` wrapper; currently unused).
 - Everything else (network graph, `Signal` reservations, `Schedule`, stations, trains, build tools) has **no locking** and assumes a single owner thread. Treat the game thread as the owner of the world and mutate it from the UI thread only via `doAfterGameTick`/`GameState.addEntity`.
+- "Input thread" is NGN's `MouseToolCallbacks` executor, which calls the mouse tools and button listeners. The build tools (`UserInterface/InGame/Build`) only capture the click there (ray, position, options) and change the world in a deferred action (`WorldActions.defer`), which must check that the clicked entity still exists. `TrackBuilder` also builds its ghost tracks on the game loop.
 
 ## Relation to the NGN library
 
@@ -103,8 +115,8 @@ NGN supplies the engine; this project supplies the game. Usage frequency below i
 | `AssetHandling` (`Asset`, `GeneratorAsset`, `Resource`) | lazily loaded/generated meshes and files; `Asset.dropAll` for hot reload | `Entities`, `Tracks`, `Mods/SoftMod`, build tools |
 | `Scene.Entity` | interface implemented by `GameEntity` (`update()`, `draw(SGL)`) | `Entities/GameEntity` |
 | `Camera.Camera` | `TycoonFixedCamera implements Camera` | `Camera/` |
-| `InputHandling` (`MouseToolCallbacks`, `MouseTool`, `MouseTarget`, `MouseSelector`, `KeyControl`, `UISelector`) | picking layers and tools: `GameLoop` is a `MouseSelector`, build tools and `EntityActionTool` are `MouseTool`s, `MouseTargetEntity/Map` are `MouseTarget`s | `GameState/GameLoop`, `InputHandling/`, `Menu/InGame/Build/` |
-| `UserInterface` (`SFrame`, `SButton`, `SContainer`, layouts, `FrameManagerImpl`, `SFrameLookAndFeel`, `NGFont`) | all menus and in-game windows (train/station/schedule UIs) | `Menu/`, `Entities/Train`, `Entities/StationImpl`, `Network/Schedule` |
+| `InputHandling` (`MouseToolCallbacks`, `MouseTool`, `MouseTarget`, `MouseSelector`, `KeyControl`, `UISelector`) | picking layers and tools: `GameLoop` is a `MouseSelector`, build tools and `EntityActionTool` are `MouseTool`s, `MouseTargetEntity/Map` are `MouseTarget`s | `GameState/GameLoop`, `InputHandling/`, `UserInterface/InGame/Build/` |
+| `UserInterface` (`SFrame`, `SButton`, `SContainer`, layouts, `FrameManagerImpl`, `SFrameLookAndFeel`, `NGFont`) | all menus and docked in-game pages | `UserInterface/` |
 | `Settings` | `Settings` extends NGN's settings with game fields | `Settings/Settings` |
 | `DataStructures.Generic` (`Color4f`, `Pair`, `PairList`, `AveragingQueue`), `Interpolation`, `Tracked` | colours, pairs, smoothing, motion interpolators in `RailMovement` | widely |
 | `Tools` (`Logger`, `Toolbox`, `Vectors`, `TickTime`, `TickTimeTimer`, `RealTimeTimer`) and `Version` | logging, helpers, game time (`Game.timer()`), version/mod compatibility | widely |

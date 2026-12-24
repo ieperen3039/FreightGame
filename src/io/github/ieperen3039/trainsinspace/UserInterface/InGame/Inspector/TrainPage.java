@@ -45,6 +45,11 @@ public class TrainPage extends EntityPage {
     }
 
     @Override
+    public String getSummary() {
+        return train.getStatusString();
+    }
+
+    @Override
     public void update() {
         cargo = train.getContents();
         cargoList.setElements(cargo.keySet());

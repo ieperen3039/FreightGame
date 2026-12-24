@@ -186,14 +186,16 @@ public class StationImpl extends Storage implements Station {
             }
             gl.popMatrix();
 
-            MaterialShader.ifPresent(gl, m -> m.setMaterial(Material.ROUGH, Color4f.GREY));
+            Color4f color = coloring.getColor();
+            // most of the station below the platform is hidden in the ground
+            Color4f platformColor = coloring.isMarked() ? color : Color4f.GREY;
+            MaterialShader.ifPresent(gl, m -> m.setMaterial(Material.ROUGH, platformColor));
             gl.scale(length / 2, realWidth / 2, HEIGHT / 2);
             gl.render(GenericShapes.CUBE, entityId);
 
             gl.translate(0, 0, -1f);
             gl.scale(1, 1, HEIGHT_BELOW_STATION / HEIGHT);
             gl.translate(0, 0, -1f);
-            Color4f color = coloring.getColor();
             MaterialShader.ifPresent(gl, m -> m.setMaterial(Material.ROUGH, color));
             gl.render(GenericShapes.CUBE, entityId);
         }
@@ -254,12 +256,12 @@ public class StationImpl extends Storage implements Station {
     @Override
     public boolean load(Train train, CargoType cargoType, int amount, boolean oldFirst) {
         assert amount > 0;
-        float remainder = loadThis(train, cargoType, amount);
+        int remainder = loadThis(train, cargoType, amount);
 
         if (remainder == 0) return true;
 
         for (Industry industry : industries) {
-            remainder = industry.loadThis(train, cargoType, amount);
+            remainder = industry.loadThis(train, cargoType, remainder);
             if (remainder == 0) return true;
         }
 

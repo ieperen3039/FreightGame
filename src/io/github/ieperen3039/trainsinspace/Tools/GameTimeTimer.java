@@ -74,7 +74,7 @@ public class GameTimeTimer implements TickTimeTimer, Serializable {
         }
 
         if (now > trueLoopStartMillis + MAX_JUMP_MILLIS) {
-            return MAX_JUMP_MILLIS;
+            return MAX_JUMP_MILLIS / 1000.0;
         }
 
         return ((now - trueLoopStartMillis) / 1000.0);

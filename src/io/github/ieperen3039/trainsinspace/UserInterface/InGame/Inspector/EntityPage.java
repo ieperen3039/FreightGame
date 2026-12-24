@@ -27,7 +27,7 @@ public abstract class EntityPage extends UIPage {
     protected static final int CONTENT_WIDTH = 300;
     protected static final int ROW_HEIGHT = 30;
     /** the number of characters that fit on a single line in the inspector */
-    protected static final int MAX_CHARACTERS = 40;
+    public static final int MAX_CHARACTERS = 40;
 
     protected static final SComponentProperties BUTTON = new SComponentProperties(
             90, ROW_HEIGHT, true, false, NGFont.TextType.REGULAR, SFrameLookAndFeel.Alignment.CENTER_MIDDLE
@@ -73,6 +73,14 @@ public abstract class EntityPage extends UIPage {
             }
         }
         return entity;
+    }
+
+    /** @return a short text that tells the current state of the entity */
+    public abstract String getSummary();
+
+    /** @return a new page about the same entity */
+    public EntityPage copy() {
+        return of(game, entity);
     }
 
     @Override

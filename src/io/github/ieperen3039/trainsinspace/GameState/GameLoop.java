@@ -18,7 +18,6 @@ import io.github.ieperen3039.trainsinspace.InputHandling.MouseTool.MouseTargetEn
 import io.github.ieperen3039.trainsinspace.Tools.GameTimeTimer;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4fc;
-import org.joml.Vector2ic;
 import org.joml.primitives.AABBfc;
 
 import java.io.IOException;
@@ -78,9 +77,8 @@ public class GameLoop extends GenericThreadLoop implements GameState, MouseSelec
      * updates the server state of all objects
      */
     public void update(TickTime realTime) {
-        runCleaning(realTime.getTime());
-
         timer.updateLoopTime();
+        runCleaning(timer.getTime());
 
         entities.forEach(GameEntity::update);
         game.playerStatus().update();
@@ -127,15 +125,14 @@ public class GameLoop extends GenericThreadLoop implements GameState, MouseSelec
     /**
      * remove all entities from the entity list that have their doRemove flag true
      */
-    private void runCleaning(double renderTime) {
-        entities.removeIf(entity -> entity.isDespawnedAt(renderTime));
+    private void runCleaning(double gameTime) {
+        entities.removeIf(entity -> entity.isDespawnedAt(gameTime));
     }
 
     @Override
     public MouseTarget pick(int xSc, int ySc) {
-        Vector2ic position = clickShader.getMousePosition();
-        assert position.x() == xSc && position.y() == ySc;
-
+        // The click shader has read the pixel below the mouse when it drew the last frame. If the mouse moved since then,
+        // xSc and ySc differ from the position that we actually pick.
         int entityId = clickShader.getValue();
         GameEntity entity = getEntityById(entityId);
         if (entity == null) return null;

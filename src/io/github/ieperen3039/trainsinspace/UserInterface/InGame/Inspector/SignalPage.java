@@ -28,4 +28,9 @@ public class SignalPage extends EntityPage {
                 SFiller.vertical()
         );
     }
+
+    @Override
+    public String getSummary() {
+        return signal.allowsOppositeTraffic() ? "Two-way traffic" : "One-way traffic";
+    }
 }

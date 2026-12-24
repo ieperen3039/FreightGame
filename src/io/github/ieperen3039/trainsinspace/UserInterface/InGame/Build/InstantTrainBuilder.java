@@ -17,15 +17,20 @@ public class InstantTrainBuilder extends EntityActionTool {
     private final Runnable deactivation;
 
     public InstantTrainBuilder(Game game, SToggleButton source) {
-        super(entity -> entity instanceof TrackPiece, e -> addTrain(game, (TrackPiece) e));
+        super(entity -> entity instanceof TrackPiece,
+                e -> WorldActions.defer(game, () -> addTrain(game, (TrackPiece) e))
+        );
         this.deactivation = () -> source.setActive(false);
     }
 
     static void addTrain(Game game, TrackPiece trackPiece) {
+        double gameTime = game.timer().getTime();
+        // the track may have been removed or split since the click
+        if (trackPiece.isDespawnedAt(gameTime)) return;
+
         trackPiece.setOccupied(true);
 
         float trackLength = trackPiece.getLength();
-        double gameTime = game.timer().getTime();
         Train construction = new Train(game, 0, gameTime, trackPiece);
         game.state().addEntity(construction);
 

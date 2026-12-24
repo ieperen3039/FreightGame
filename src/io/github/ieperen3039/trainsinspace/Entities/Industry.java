@@ -109,7 +109,7 @@ public class Industry extends Storage {
         float rangeSq = range * range;
         List<Industry> nearby = new ArrayList<>();
 
-        for (GameEntity entity : game.state()) {
+        for (GameEntity entity : game.state().entities()) {
             if (entity instanceof Industry industry) {
                 if (industry.getPosition().distanceSquared(position) < rangeSq) {
                     nearby.add(industry);

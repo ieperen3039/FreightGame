@@ -12,7 +12,6 @@ import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 import org.joml.Vector2ic;
 
 import java.util.ArrayDeque;
-import java.util.ConcurrentModificationException;
 import java.util.Deque;
 
 /**
@@ -20,7 +19,7 @@ import java.util.Deque;
  * when there is no page. Pages may be changed from any thread.
  */
 class PageRegion extends SComponentArea {
-    private static final int MAX_TITLE_CHARACTERS = 24;
+    private static final int MAX_TITLE_CHARACTERS = 18;
     private static final SComponentProperties TITLE_PROPERTIES = new SComponentProperties(
             0, 30, true, false, NGFont.TextType.TITLE, SFrameLookAndFeel.Alignment.LEFT_MIDDLE
     );
@@ -108,13 +107,7 @@ class PageRegion extends SComponentArea {
             }
         }
 
-        if (page != null) {
-            try {
-                page.update();
-            } catch (ConcurrentModificationException ex) {
-                // the game thread was changing what we are reading. Keep the current values, and try again next frame
-            }
-        }
+        if (page != null) page.update();
 
         super.draw(design, screenPosition);
     }

@@ -13,9 +13,9 @@ import io.github.ieperen3039.trainsinspace.Entities.GameEntity;
 import io.github.ieperen3039.trainsinspace.Network.NetworkNode;
 import io.github.ieperen3039.trainsinspace.Network.RailNode;
 import io.github.ieperen3039.trainsinspace.Tracks.TrackPiece;
-import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildMenu;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Build.BuildRail;
 import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Inspector.EntityPage;
-import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overviews.TrainOverview;
+import io.github.ieperen3039.trainsinspace.UserInterface.InGame.Overlay.TrainListPage;
 import io.github.ieperen3039.trainsinspace.UserInterface.Main.MenuFunctions;
 import org.joml.Vector2ic;
 import org.lwjgl.glfw.GLFW;
@@ -50,10 +50,11 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
     private static final SComponentProperties MONEY_TEXT_PROPERTIES = new SComponentProperties(
             200, 30, false, false, NGFont.TextType.TITLE, SFrameLookAndFeel.Alignment.LEFT_MIDDLE
     );
+    private static final SComponentProperties RAIL_BUTTON_PROPERTIES = new SComponentProperties(110, 44, true, false);
     private static final String DEFAULT_HINT = "Click on a train, station or signal to inspect it";
 
     private final Game game;
-    private final PageRegion inspector = new PageRegion(INSPECTOR_WIDTH, INSPECTOR_HEIGHT, false);
+    private final InspectorRegion inspector = new InspectorRegion(INSPECTOR_WIDTH, INSPECTOR_HEIGHT);
     private final PageRegion overlay = new PageRegion(OVERLAY_WIDTH, OVERLAY_HEIGHT, true);
     private final SComponentArea toolOptions = new SComponentArea(OVERLAY_WIDTH, TOOL_OPTIONS_HEIGHT);
 
@@ -71,14 +72,14 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
                 SContainer.row(
                         getRail(game),
                         SContainer.column(overlay, toolOptions),
-                        inspector
+                        SContainer.column(inspector.getPinArea(), inspector)
                 )
         ));
     }
 
     private SContainer getTopBar(Game game, MenuFunctions dispatch) {
         return new DockPanel(SContainer.row(
-                new SActiveTextComponent(() -> "$" + game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES),
+                new MoneyCounter(() -> game.playerStatus().money.getDollars(), MONEY_TEXT_PROPERTIES),
                 SFiller.horizontal(),
                 new SButton("Menu", BUTTON_PROPERTIES_STATIC,
                         () -> game.gui().addFrameCenter(getOptionsMenu(game, dispatch), game.window())
@@ -88,15 +89,10 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
 
     private SContainer getRail(Game game) {
         return new DockPanel(SContainer.column(
-                new BuildMenu(game),
+                new BuildRail(game, this),
                 SFiller.vertical(),
-                new SButton("Overview", BUTTON_PROPERTIES_STRETCH, () -> showOverlay(new UIPage("Trains") {
-                    @Override
-                    protected SComponent createContent() {
-                        return new TrainOverview(game);
-                    }
-                }))
-        ));
+                new SButton("Overview", RAIL_BUTTON_PROPERTIES, () -> showOverlay(new TrainListPage(game)))
+        )).setGrowthPolicy(false, true);
     }
 
     @Override
@@ -143,7 +139,20 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
     }
 
     private SFrame getOptionsMenu(Game game, MenuFunctions dispatch) {
-        return new SFrame("Options", SContainer.column(
+        SContainer options = SContainer.column(
+                new SButton("Save Game", BUTTON_PROPERTIES_STRETCH, () -> dispatch.saveGame(TrainGame.SAVE_FILE)),
+                new SButton("Exit", BUTTON_PROPERTIES_STRETCH, dispatch::stopGame)
+        );
+        if (Logger.getLoggingLevel() == Logger.DEBUG) {
+            options.add(new SFiller(0, 20).setGrowthPolicy(false, false));
+            options.add(getDebugOptions(game, dispatch));
+        }
+        return new SFrame("Options", options);
+    }
+
+    /** tools for development, only available when running with -debug */
+    private static SContainer getDebugOptions(Game game, MenuFunctions dispatch) {
+        return SContainer.column(
                 new SToggleButton(
                         "Show CollisionBox", BUTTON_PROPERTIES_STRETCH, dispatch::setRenderCollisionBoxes
                 ),
@@ -186,16 +195,7 @@ public class TrainGameUI extends SContainer.GhostContainer implements GameUI {
                 ),
                 new SButton(
                         "Dump Assets", BUTTON_PROPERTIES_STRETCH, () -> Asset.forEachActive(Logger.DEBUG::print)
-                ),
-                new SButton(
-                        "Save Game", BUTTON_PROPERTIES_STRETCH, () -> dispatch.saveGame(TrainGame.SAVE_FILE)
-                ),
-                new SButton("Exit", BUTTON_PROPERTIES_STRETCH, () -> {
-//                    modLoader.saveGame(TrainGame.SAVE_FILE);
-                    dispatch.stopGame();
-                })
-        ));
+                )
+        );
     }
-
 }
-

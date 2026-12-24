@@ -7,7 +7,6 @@ import io.github.ieperen3039.ngn.Rendering.MatrixStack.SGL;
 import io.github.ieperen3039.ngn.Rendering.Shaders.ClickShader;
 import io.github.ieperen3039.ngn.Tools.Logger;
 import io.github.ieperen3039.ngn.Tools.TickTime;
-import io.github.ieperen3039.ngn.UserInterface.Components.SFrame;
 import io.github.ieperen3039.ngn.UserInterface.Components.SToggleButton;
 import io.github.ieperen3039.trainsinspace.Core.Coloring;
 import io.github.ieperen3039.trainsinspace.Core.Game;
@@ -37,18 +36,19 @@ public class TrackBuilder implements MouseTool {
     private static final float ENDNODE_SELECTION_MARGIN = 0.5f;
     private final Game game;
     protected final Runnable deactivation;
-    private final TrackType type;
-    private RailNode firstNode;
-    private Vector3fc firstPosition;
+    /** replaced when the player starts over, such that pending actions on the old one have no effect */
+    private Drawing drawing;
 
-    private final TrackTypeGhost ghostType;
+    /** the latest requested ghost update that has not been executed yet, or null */
+    private final AtomicReference<Runnable> pendingHover = new AtomicReference<>();
+    /** only changed by the game loop, read by the render thread */
     private AtomicReference<List<TrackPiece>> ghostTracks = new AtomicReference<>(Collections.emptyList());
     // TODO UI option to change signal distance
     private float signalDistance = 10f;
     private Coloring.Marking mark = new Coloring.Marking();
     private Vector3f cursorPosition;
     private float cursorBaseHeight;
-    private SFrame selector;
+    private volatile boolean isActive = false;
 
     /**
      * this mousetool lets the player place a track by clicking on the map
@@ -60,8 +60,13 @@ public class TrackBuilder implements MouseTool {
     public TrackBuilder(Game game, TrackType type, SToggleButton source) {
         this.game = game;
         this.deactivation = () -> source.setActive(false);
-        this.type = type;
-        this.ghostType = new TrackTypeGhost(type);
+        this.drawing = new Drawing(type);
+    }
+
+    /** changes the type of track to place, and starts a new track */
+    public void setType(TrackType type) {
+        drawing = new Drawing(type);
+        WorldActions.defer(game, this::clearGhosts);
     }
 
     @Override
@@ -72,90 +77,27 @@ public class TrackBuilder implements MouseTool {
 
         if (button != InputMapping.UseMouseTool.getButton()) return HandleResult.CONTINUE;
 
-        mark.invalidate();
-        swapGhostTracks(Collections.emptyList());
+        WorldActions.defer(game, this::clearGhosts);
+
+        Drawing current = drawing;
+        float distance = signalDistance;
 
         if (target instanceof MouseTargetMap) {
-            if (firstNode != null) {
-                List<TrackPiece> tracks = RailTools.createNew(game, firstNode, cursorPosition, signalDistance);
-                if (isValidTracks(tracks)) {
-                    assert !tracks.isEmpty();
-                    TrackPiece lastTrack = processTracksReturnLast(game, tracks);
-                    assert lastTrack != null;
-                    firstNode = lastTrack.getEndNode();
-                }
-
-            } else if (firstPosition != null) {
-                List<TrackPiece> tracks = RailTools.createNew(
-                        game, type, firstPosition, cursorPosition, signalDistance);
-                if (isValidTracks(tracks)) {
-                    assert !tracks.isEmpty();
-                    // no validation, as this is a straight track piece
-                    TrackPiece lastTrack = processTracksReturnLast(game, tracks);
-                    assert lastTrack != null;
-                    firstNode = lastTrack.getEndNode();
-
-                    firstPosition = null;
-                }
-
-            } else {
-                firstPosition = new Vector3f(cursorPosition);
-            }
+            Vector3fc point = new Vector3f(cursorPosition);
+            WorldActions.defer(game, () -> clickMap(current, point, distance));
 
             return HandleResult.CAPTURE;
         } else if (target instanceof MouseTargetEntity entity) {
             Logger.DEBUG.print("Clicked on entity " + entity.target());
             if (entity.target() instanceof TrackPiece trackPiece) {
-                assert trackPiece.isValid() : trackPiece;
-                boolean doContinueBuilding = true;
-
                 Rayf rayf = game.camera().unproject(xSc, ySc, game.getViewPort());
                 Vector3f origin = new Vector3f(rayf.oX, rayf.oY, rayf.oZ);
                 Vector3f direction = new Vector3f(rayf.dX, rayf.dY, rayf.dZ);
+                boolean snapToNode = game.keyControl().isControlPressed();
 
-                float fraction = getFraction(trackPiece, origin, direction);
-                RailNode targetNode = getIfParallel(origin, direction, trackPiece, fraction, game);
-
-                if (targetNode == null) {
-                    doContinueBuilding = false;
-                    targetNode = getIfExisting(game, trackPiece, fraction);
-                }
-
-                if (targetNode == null) {
-                    double gameTime = game.timer().getTime();
-                    targetNode = RailTools.createSplit(game, trackPiece, fraction, gameTime);
-
-                }
-
-                if (firstNode == null) {
-                    if (firstPosition != null) {
-                        List<TrackPiece> tracks = RailTools.createNew(
-                                game, targetNode, firstPosition, signalDistance);
-
-                        if (isValidTracks(tracks)) {
-                            processTracksReturnLast(game, tracks);
-                            // we created this track from node to position - the inverse of what the player did
-                            firstNode = tracks.get(0).getStartNode();
-                            firstPosition = null;
-                        }
-
-                    } else {
-                        firstNode = targetNode;
-                    }
-
-                } else if (firstNode == targetNode) {
-                    return HandleResult.CAPTURE;
-
-                } else { // (firstNode != null)
-                    List<TrackPiece> connection =
-                            RailTools.createConnection(game, firstNode, targetNode, signalDistance, true);
-
-                    if (isValidTracks(connection)) {
-                        processTracksReturnLast(game, connection);
-                    }
-
-                    firstNode = doContinueBuilding ? targetNode : null;
-                }
+                WorldActions.defer(game,
+                        () -> clickTrack(current, trackPiece, origin, direction, snapToNode, distance)
+                );
             }
 
             return HandleResult.CAPTURE;
@@ -194,24 +136,9 @@ public class TrackBuilder implements MouseTool {
                 cursorBaseHeight = cursorPosition.z;
             }
 
-            // remake ghost tracks
-            mark.invalidate();
-
-            if (firstNode != null) {
-                RailNode ghostNode = new RailNode(firstNode, ghostType);
-                List<TrackPiece> tracks = RailTools.createNew(game, ghostNode, cursorPosition, Float.POSITIVE_INFINITY);
-                checkCollisions(tracks);
-                swapGhostTracks(tracks);
-
-            } else if (firstPosition != null) {
-                Vector3f toNode = new Vector3f(cursorPosition).sub(firstPosition);
-                RailNode ghostNode = new RailNode(game, firstPosition, ghostType, toNode, null);
-                StraightTrack track = new StraightTrack(game, ghostType, ghostNode, cursorPosition, true);
-                List<TrackPiece> tracks = Collections.singletonList(track);
-
-                checkCollisions(tracks);
-                swapGhostTracks(tracks);
-            }
+            Drawing current = drawing;
+            Vector3fc point = cursorPosition;
+            deferHover(() -> showGhostTo(current, point));
             return HandleResult.STOP;
 
         } else if (target instanceof MouseTargetEntity entity) {
@@ -219,55 +146,10 @@ public class TrackBuilder implements MouseTool {
                 Rayf rayf = game.camera().unproject((int) xSc, (int) ySc, game.getViewPort());
                 Vector3f origin = new Vector3f(rayf.oX, rayf.oY, rayf.oZ);
                 Vector3f direction = new Vector3f(rayf.dX, rayf.dY, rayf.dZ);
-                float fraction = getFraction(trackPiece, origin, direction);
+                boolean snapToNode = game.keyControl().isControlPressed();
 
-                mark.invalidate();
-
-                if (firstNode == null && firstPosition == null) {
-                    mark = new Coloring.Marking(Color4f.BLUE, Coloring.Priority.MOUSE_HOVER);
-
-                    if (fraction == 0 || fraction == 1) {
-                        RailNode node = (fraction == 0) ? trackPiece.getStartNode() : trackPiece.getEndNode();
-
-                        // TODO mark node itself
-                        for (NetworkNode.Direction entry : node.getNetworkNode().getAllEntries()) {
-                            entry.trackPiece.setMarking(mark);
-                        }
-
-                    } else {
-                        trackPiece.setMarking(mark);
-                    }
-
-                } else {
-                    RailNode ghostNodeTarget = getIfParallel(origin, direction, trackPiece, fraction, game);
-
-                    if (ghostNodeTarget == null) {
-                        ghostNodeTarget = getIfExisting(game, trackPiece, fraction);
-                        if (ghostNodeTarget == firstNode) return HandleResult.STOP;
-                    }
-
-                    if (ghostNodeTarget == null) {
-                        Vector3f pos = trackPiece.getPositionFromFraction(fraction);
-                        Vector3f dir = trackPiece.getDirectionFromFraction(fraction);
-                        ghostNodeTarget = new RailNode(game, pos, ghostType, dir);
-
-                    } else {
-                        // make it a ghost type
-                        ghostNodeTarget = new RailNode(ghostNodeTarget, ghostType);
-                    }
-
-                    List<TrackPiece> tracks;
-                    if (firstPosition != null) {
-                        tracks = RailTools.createNew(game, ghostNodeTarget, firstPosition, Float.POSITIVE_INFINITY);
-
-                    } else { // (firstNode != null)
-                        RailNode ghostNodeFirst = new RailNode(firstNode, ghostType);
-                        tracks = RailTools.createConnection(game, ghostNodeFirst, ghostNodeTarget, Float.POSITIVE_INFINITY, true);
-                    }
-
-                    checkCollisions(tracks);
-                    swapGhostTracks(tracks);
-                }
+                Drawing current = drawing;
+                deferHover(() -> showGhostOnTrack(current, trackPiece, origin, direction, snapToNode));
             }
             return HandleResult.STOP;
         }
@@ -275,7 +157,179 @@ public class TrackBuilder implements MouseTool {
         return HandleResult.CONTINUE;
     }
 
-    private boolean isValidTracks(List<TrackPiece> tracks) {
+    /** handles a click on the map. Must be executed by the game loop */
+    private void clickMap(Drawing current, Vector3fc point, float distance) {
+        if (current.forgetRemovedNode()) return;
+
+        if (current.firstNode != null) {
+            List<TrackPiece> tracks = RailTools.createNew(game, current.firstNode, point, distance);
+            if (isValidTracks(current.type, tracks)) {
+                assert !tracks.isEmpty();
+                TrackPiece lastTrack = processTracksReturnLast(game, tracks);
+                assert lastTrack != null;
+                current.setFirstNode(lastTrack.getEndNode());
+            }
+
+        } else if (current.firstPosition != null) {
+            List<TrackPiece> tracks = RailTools.createNew(
+                    game, current.type, current.firstPosition, point, distance);
+            if (isValidTracks(current.type, tracks)) {
+                assert !tracks.isEmpty();
+                // no validation, as this is a straight track piece
+                TrackPiece lastTrack = processTracksReturnLast(game, tracks);
+                assert lastTrack != null;
+                current.setFirstNode(lastTrack.getEndNode());
+
+                current.firstPosition = null;
+            }
+
+        } else {
+            current.firstPosition = point;
+        }
+    }
+
+    /** handles a click on a track. Must be executed by the game loop */
+    private void clickTrack(
+            Drawing current, TrackPiece trackPiece, Vector3fc origin, Vector3fc direction, boolean snapToNode,
+            float distance
+    ) {
+        double gameTime = game.timer().getTime();
+        // an earlier click may have removed or split the track
+        if (trackPiece.isDespawnedAt(gameTime) || current.forgetRemovedNode()) return;
+        // tracks of different types can not be connected
+        if (current.firstNode != null && current.firstNode.getType() != trackPiece.getType()) return;
+
+        boolean doContinueBuilding = true;
+        float fraction = getFraction(trackPiece, origin, direction);
+        RailNode targetNode = getIfParallel(origin, direction, trackPiece, fraction, game);
+
+        if (targetNode == null) {
+            doContinueBuilding = false;
+            targetNode = getIfExisting(trackPiece, fraction, snapToNode);
+        }
+
+        if (targetNode == null) {
+            targetNode = RailTools.createSplit(game, trackPiece, fraction, gameTime);
+        }
+
+        if (current.firstNode == null) {
+            if (current.firstPosition != null) {
+                List<TrackPiece> tracks = RailTools.createNew(game, targetNode, current.firstPosition, distance);
+
+                if (isValidTracks(current.type, tracks)) {
+                    processTracksReturnLast(game, tracks);
+                    // we created this track from node to position - the inverse of what the player did
+                    current.setFirstNode(tracks.get(0).getStartNode());
+                    current.firstPosition = null;
+                }
+
+            } else {
+                current.setFirstNode(targetNode);
+            }
+
+        } else if (current.firstNode != targetNode) {
+            List<TrackPiece> connection =
+                    RailTools.createConnection(game, current.firstNode, targetNode, distance, true);
+
+            if (isValidTracks(current.type, connection)) {
+                processTracksReturnLast(game, connection);
+            }
+
+            current.setFirstNode(doContinueBuilding ? targetNode : null);
+        }
+    }
+
+    /**
+     * executes the given ghost update on the game loop. If updates arrive faster than the game loop handles them, only
+     * the latest is executed.
+     */
+    private void deferHover(Runnable ghostUpdate) {
+        if (pendingHover.getAndSet(ghostUpdate) == null) {
+            WorldActions.defer(game, () -> pendingHover.getAndSet(null).run());
+        }
+    }
+
+    /** shows ghost tracks towards a point on the map. Must be executed by the game loop */
+    private void showGhostTo(Drawing current, Vector3fc point) {
+        // remake ghost tracks
+        mark.invalidate();
+
+        if (current.firstNode != null) {
+            RailNode ghostNode = new RailNode(current.firstNode, current.ghostType);
+            List<TrackPiece> tracks = RailTools.createNew(game, ghostNode, point, Float.POSITIVE_INFINITY);
+            checkCollisions(tracks);
+            swapGhostTracks(tracks);
+
+        } else if (current.firstPosition != null) {
+            Vector3f toNode = new Vector3f(point).sub(current.firstPosition);
+            RailNode ghostNode = new RailNode(game, current.firstPosition, current.ghostType, toNode, null);
+            StraightTrack track = new StraightTrack(game, current.ghostType, ghostNode, point, true);
+            List<TrackPiece> tracks = Collections.singletonList(track);
+
+            checkCollisions(tracks);
+            swapGhostTracks(tracks);
+        }
+    }
+
+    /** shows ghost tracks towards an existing track. Must be executed by the game loop */
+    private void showGhostOnTrack(
+            Drawing current, TrackPiece trackPiece, Vector3fc origin, Vector3fc direction, boolean snapToNode
+    ) {
+        if (trackPiece.isDespawnedAt(game.timer().getTime())) return;
+
+        float fraction = getFraction(trackPiece, origin, direction);
+
+        mark.invalidate();
+
+        if (current.firstNode == null && current.firstPosition == null) {
+            mark = new Coloring.Marking(Color4f.BLUE, Coloring.Priority.MOUSE_HOVER);
+
+            if (fraction == 0 || fraction == 1) {
+                RailNode node = (fraction == 0) ? trackPiece.getStartNode() : trackPiece.getEndNode();
+
+                // TODO mark node itself
+                for (NetworkNode.Direction entry : node.getNetworkNode().getAllEntries()) {
+                    entry.trackPiece.setMarking(mark);
+                }
+
+            } else {
+                trackPiece.setMarking(mark);
+            }
+
+        } else {
+            RailNode ghostNodeTarget = getIfParallel(origin, direction, trackPiece, fraction, game);
+
+            if (ghostNodeTarget == null) {
+                ghostNodeTarget = getIfExisting(trackPiece, fraction, snapToNode);
+                if (ghostNodeTarget == current.firstNode) return;
+            }
+
+            if (ghostNodeTarget == null) {
+                Vector3f pos = trackPiece.getPositionFromFraction(fraction);
+                Vector3f dir = trackPiece.getDirectionFromFraction(fraction);
+                ghostNodeTarget = new RailNode(game, pos, current.ghostType, dir);
+
+            } else {
+                // make it a ghost type
+                ghostNodeTarget = new RailNode(ghostNodeTarget, current.ghostType);
+            }
+
+            List<TrackPiece> tracks;
+            if (current.firstPosition != null) {
+                tracks = RailTools.createNew(game, ghostNodeTarget, current.firstPosition, Float.POSITIVE_INFINITY);
+
+            } else { // (firstNode != null)
+                RailNode ghostNodeFirst = new RailNode(current.firstNode, current.ghostType);
+                tracks = RailTools.createConnection(
+                        game, ghostNodeFirst, ghostNodeTarget, Float.POSITIVE_INFINITY, true);
+            }
+
+            checkCollisions(tracks);
+            swapGhostTracks(tracks);
+        }
+    }
+
+    private boolean isValidTracks(TrackType type, List<TrackPiece> tracks) {
         if (tracks.isEmpty()) return false;
 
 //        if (checkCollisions(tracks)) return false;
@@ -339,9 +393,12 @@ public class TrackBuilder implements MouseTool {
         NetworkNode.addConnection(lastTrack);
         game.state().addEntity(lastTrack);
 
-        RailTools.invalidateSignals(tracks.get(0));
-
         return lastTrack;
+    }
+
+    private void clearGhosts() {
+        mark.invalidate();
+        swapGhostTracks(Collections.emptyList());
     }
 
     public void swapGhostTracks(List<TrackPiece> newGhostTracks) {
@@ -354,8 +411,8 @@ public class TrackBuilder implements MouseTool {
 
     @Override
     public void onActivate() {
-        selector = new SFrame("Track builder");
-        game.state().addEntity(new MouseToolVisuals(selector) {
+        isActive = true;
+        game.state().addEntity(new MouseToolVisuals(() -> isActive) {
             @Override
             public void draw(SGL gl, TickTime renderTime) {
                 if (gl.getShader() instanceof ClickShader) return;
@@ -369,15 +426,14 @@ public class TrackBuilder implements MouseTool {
 
     @Override
     public void onDeactivate() {
-        swapGhostTracks(Collections.emptyList());
+        isActive = false;
+        WorldActions.defer(game, this::clearGhosts);
         deactivation.run();
-        mark.invalidate();
-        selector.dispose();
     }
 
     @Override
     public String toString() {
-        return "Track Builder (" + type + ")";
+        return "Track Builder (" + drawing.type + ")";
     }
 
     protected static float getFraction(TrackPiece trackPiece, Vector3fc origin, Vector3fc direction) {
@@ -407,8 +463,8 @@ public class TrackBuilder implements MouseTool {
         return new RailNode(game, nodePoint, trackPiece.getType(), trackDirection);
     }
 
-    protected static RailNode getIfExisting(Game game, TrackPiece trackPiece, float fraction) {
-        if (game.keyControl().isControlPressed() || trackPiece.isStatic()) {
+    protected static RailNode getIfExisting(TrackPiece trackPiece, float fraction, boolean snapToNode) {
+        if (snapToNode || trackPiece.isStatic()) {
             if (fraction < 0.5f) {
                 return trackPiece.getStartNode();
             } else {
@@ -422,6 +478,34 @@ public class TrackBuilder implements MouseTool {
 
         } else {
             return null;
+        }
+    }
+
+    /** the track that the player is drawing. The mutable fields are only used by the game loop */
+    private static class Drawing {
+        private final TrackType type;
+        private final TrackTypeGhost ghostType;
+        private RailNode firstNode = null;
+        private boolean isFirstNodeConnected = false;
+        private Vector3fc firstPosition = null;
+
+        private Drawing(TrackType type) {
+            this.type = type;
+            this.ghostType = new TrackTypeGhost(type);
+        }
+
+        private void setFirstNode(RailNode node) {
+            firstNode = node;
+            // a node parallel to an existing track is not yet connected to anything
+            isFirstNodeConnected = node != null && !node.isUnconnected();
+        }
+
+        /** @return true iff the first node has been removed from the world, in which case it is forgotten */
+        private boolean forgetRemovedNode() {
+            if (!isFirstNodeConnected || !firstNode.isUnconnected()) return false;
+
+            setFirstNode(null);
+            return true;
         }
     }
 }

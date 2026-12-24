@@ -49,7 +49,7 @@ public class SchedulePage extends UIPage {
                 SFiller.vertical(),
                 SContainer.row(
                         new SButton("Add station", EntityPage.BUTTON, this::activateAddTool),
-                        new SButton("Remove", EntityPage.BUTTON, this::removeSelected)
+                        new SButton("Remove stop", EntityPage.BUTTON, this::removeSelected)
                 )
         );
     }

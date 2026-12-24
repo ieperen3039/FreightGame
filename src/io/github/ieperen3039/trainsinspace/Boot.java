@@ -30,6 +30,23 @@ public class Boot {
             Configuration.DEBUG.set(true);
         }
 
-        new TrainGame().root();
+        // no error dialogs, and stop with exit code 1 when anything crashes. Must be set before any AWT class is loaded
+        boolean isHeadless = args.contains("-headless");
+        if (isHeadless) {
+            System.setProperty("java.awt.headless", "true");
+        }
+
+        try {
+            TrainGame game = new TrainGame();
+            game.root();
+
+            // some threads may still be running after a crash
+            if (isHeadless && game.hasCrashed()) System.exit(1);
+
+        } catch (Throwable ex) {
+            if (!isHeadless) throw ex;
+            ex.printStackTrace();
+            System.exit(1);
+        }
     }
 }

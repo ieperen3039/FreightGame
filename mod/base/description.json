@@ -7,7 +7,7 @@
       "length": 1.0,
       // in kg
       "mass": 1.0,
-      "railtypes": ["Debug Tracks"],
+      "railtypes": ["Default Tracks"],
       // relative path
       "mesh": "LittleRedDiesel.ply",
       // in N/(m/s)
@@ -28,7 +28,7 @@
       "length": 1.0,
       // in kg
       "mass": 0.5,
-      "railtypes": ["Debug Tracks"],
+      "railtypes": ["Default Tracks"],
       // relative path
       "mesh": "WagonCup.ply",
       // in m/s

@@ -17,6 +17,7 @@ import org.joml.Vector3fc;
 import java.util.*;
 
 /**
+ * The contents are guarded by this wagon, as the ui reads them while the game is running.
  * @author Geert van Ieperen created on 20-5-2020.
  */
 public class Wagon implements TrainElement {
@@ -57,7 +58,7 @@ public class Wagon implements TrainElement {
     }
 
     @Override
-    public CargoType getCurrentCargoType() {
+    public synchronized CargoType getCurrentCargoType() {
         if (contents.isEmpty()) return CargoType.NO_CARGO;
         return currentType;
     }
@@ -71,29 +72,29 @@ public class Wagon implements TrainElement {
     }
 
     @Override
-    public Pair<CargoType, Integer> getContents() {
+    public synchronized Pair<CargoType, Integer> getContents() {
         return new Pair<>(currentType, getCargoAmount());
     }
 
     @Override
-    public Collection<Cargo> getContentElements() {
-        return contents;
+    public synchronized Collection<Cargo> getContentElements() {
+        return List.copyOf(contents);
     }
 
     @Override
-    public Collection<Cargo> take(int amount) {
+    public synchronized Collection<Cargo> take(int amount) {
         return CargoCollection.remove(currentType, amount, contents);
     }
 
     @Override
-    public Collection<Cargo> takeAll() {
+    public synchronized Collection<Cargo> takeAll() {
         Collection<Cargo> returnValue = new ArrayList<>(contents);
         contents.clear();
         return returnValue;
     }
 
     @Override
-    public void addContents(Cargo cargo) throws IllegalArgumentException {
+    public synchronized void addContents(Cargo cargo) throws IllegalArgumentException {
         if (!properties.capacity.containsKey(cargo.getType())) {
             throw new IllegalArgumentException("Tried adding cargo of wrong type");
         }

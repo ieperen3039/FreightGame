@@ -48,6 +48,12 @@ public class Coloring implements Serializable {
         return markings.get(0).color;
     }
 
+    /** @return true if any marking overrides the base color */
+    public synchronized boolean isMarked() {
+        markings.removeIf(c -> !c.isValid());
+        return markings.get(0).priority != Priority.MINIMUM;
+    }
+
     /** markings that originate from the ui have no meaning after loading a saved game */
     @Serial
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
