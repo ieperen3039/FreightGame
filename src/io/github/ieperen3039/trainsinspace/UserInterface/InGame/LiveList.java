@@ -2,15 +2,19 @@ package io.github.ieperen3039.trainsinspace.UserInterface.InGame;
 
 import io.github.ieperen3039.ngn.UserInterface.Components.SComponent;
 import io.github.ieperen3039.ngn.UserInterface.Components.SComponentArea;
+import io.github.ieperen3039.ngn.UserInterface.Components.SContainer;
+import io.github.ieperen3039.ngn.UserInterface.Components.SFiller;
 import io.github.ieperen3039.ngn.UserInterface.Components.SScrollableList;
+import io.github.ieperen3039.ngn.UserInterface.Components.STextComponent;
+import io.github.ieperen3039.trainsinspace.UserInterface.Main.MainMenu;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 
 /**
- * A scrollable list of constant size that follows the contents of a changing collection. The rows are created anew
- * whenever an element is added to or removed from the collection.
+ * A list of constant size that follows the contents of a changing collection, with a scrollbar if not all elements fit.
+ * The rows are created anew whenever an element is added to or removed from the collection.
  * @param <T> the type of elements. These must not be null, and implement equals
  */
 public class LiveList<T> extends SComponentArea {
@@ -43,7 +47,17 @@ public class LiveList<T> extends SComponentArea {
     /** creates all rows again */
     public synchronized void rebuild() {
         if (elements == null) return;
+        List<SComponent> rows = elements.stream().map(rowFactory).toList();
+
         // replace the entire list, as another thread may be using the old one
-        show(new SScrollableList(nrOfRows, elements.stream().map(rowFactory).toList()));
+        if (rows.size() > nrOfRows) {
+            show(new SScrollableList(nrOfRows, rows));
+
+        } else {
+            SContainer column = SContainer.column(rows.toArray(new SComponent[0]));
+            if (rows.isEmpty()) column.add(new STextComponent("None", MainMenu.TEXT_PROPERTIES));
+            column.add(SFiller.vertical());
+            show(column);
+        }
     }
 }
