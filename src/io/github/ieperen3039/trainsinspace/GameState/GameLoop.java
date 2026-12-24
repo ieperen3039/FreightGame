@@ -77,9 +77,8 @@ public class GameLoop extends GenericThreadLoop implements GameState, MouseSelec
      * updates the server state of all objects
      */
     public void update(TickTime realTime) {
-        runCleaning(realTime.getTime());
-
         timer.updateLoopTime();
+        runCleaning(timer.getTime());
 
         entities.forEach(GameEntity::update);
         game.playerStatus().update();
@@ -126,8 +125,8 @@ public class GameLoop extends GenericThreadLoop implements GameState, MouseSelec
     /**
      * remove all entities from the entity list that have their doRemove flag true
      */
-    private void runCleaning(double renderTime) {
-        entities.removeIf(entity -> entity.isDespawnedAt(renderTime));
+    private void runCleaning(double gameTime) {
+        entities.removeIf(entity -> entity.isDespawnedAt(gameTime));
     }
 
     @Override
